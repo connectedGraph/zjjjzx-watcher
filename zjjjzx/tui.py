@@ -1,740 +1,923 @@
+"""终端界面：需求单、教师与匹配结果的只读浏览。
+
+界面使用 Textual 实现。数据访问集中在 ``_fetch_snapshot`` 的短事务内；
+抓取与照片下载分别放在后台线程执行，避免阻塞事件循环。
+"""
+
 from __future__ import annotations
 
 import os
 import sys
-import webbrowser
-from pathlib import Path
 from typing import Any
 
-from textual import work
+from rich.text import Text
+from textual import on, work
 from textual.app import App, ComposeResult
-from textual.binding import Binding
-from textual.containers import Container, Horizontal, ScrollableContainer, Vertical
+from textual.containers import Horizontal, VerticalScroll
 from textual.widgets import (
-    Button,
-    Checkbox,
     DataTable,
     Footer,
     Header,
-    Label,
-    RichLog,
+    Input,
+    Select,
     Static,
     TabbedContent,
     TabPane,
 )
 
-from zjjjzx.config import (
-    DEFAULT_CONFIG_NAME,
-    find_file,
-    load_config,
-    load_dotenv,
-    validate_config,
+from .config import profile_scope
+from .crawler import crawl_all
+from .images import cache_image, open_path, open_url
+from .maps import map_url
+from .store import Store
+
+DIMENSION_NAMES = {
+    "subject": "科目",
+    "grade": "年级",
+    "location": "地点",
+    "price": "课酬",
+    "mode": "方式",
+    "freshness": "新鲜度",
+    "education": "学历",
+    "school": "院校",
+    "experience": "经验",
+}
+
+TAG_LABELS = (
+    ("is_pinned", "置顶"),
+    ("is_fulltime", "专职"),
+    ("is_institution", "机构"),
+    ("non_zhejiang", "入户"),
 )
-from zjjjzx.core.engine import run_pipeline
-from zjjjzx.core.store import Store
 
 
-TUI_CSS = """
-Screen {
-    background: #0f141c;
-    color: #e2e8f0;
-}
-
-Header {
-    background: #1a2234;
-    color: #38bdf8;
-}
-
-Footer {
-    background: #1a2234;
-    color: #94a3b8;
-}
-
-TabbedContent {
-    height: 1fr;
-}
-
-TabPane {
-    padding: 1 2;
-}
-
-#candidates-split, #rejected-split {
-    height: 1fr;
-}
-
-#candidates-table, #rejected-table, #runs-table {
-    height: 1fr;
-    border: round #334155;
-}
-
-#candidate-detail-container, #rejected-detail-container {
-    width: 45%;
-    height: 1fr;
-    border: round #334155;
-    padding: 1;
-    background: #151d2e;
-    margin-left: 1;
-}
-
-.detail-title {
-    font-size: 16;
-    color: #38bdf8;
-    text-style: bold;
-    margin-bottom: 1;
-}
-
-.detail-sub {
-    color: #94a3b8;
-    margin-bottom: 1;
-}
-
-.detail-metric-box {
-    background: #1e293b;
-    border: round #475569;
-    padding: 1;
-    margin-bottom: 1;
-}
-
-.detail-reason {
-    background: #1e293b;
-    border-left: wide #38bdf8;
-    padding: 1;
-    margin-bottom: 1;
-    color: #cbd5e1;
-}
-
-.detail-raw {
-    background: #0f172a;
-    border: round #334155;
-    padding: 1;
-    color: #94a3b8;
-    height: auto;
-    max-height: 12;
-}
-
-.actions-row {
-    height: auto;
-    margin-top: 1;
-    layout: horizontal;
-    align-horizontal: left;
-    overflow-x: auto;
-}
-
-.actions-row Button {
-    margin-right: 1;
-    margin-bottom: 1;
-}
-
-#report-bar {
-    height: auto;
-    padding: 1 2;
-    background: #151d2e;
-    border: round #38bdf8;
-    margin-bottom: 1;
-    align-vertical: middle;
-}
-
-#report-bar Label {
-    width: 1fr;
-    color: #38bdf8;
-    text-style: bold;
-}
-
-#report-bar Button {
-    margin-left: 1;
-}
-
-/* Runner Tab */
-#runner-controls {
-    height: auto;
-    padding: 1;
-    background: #151d2e;
-    border: round #334155;
-    margin-bottom: 1;
-}
-
-#runner-log {
-    height: 1fr;
-    border: round #334155;
-    background: #090d16;
-}
-
-/* Stats Tab */
-.stat-card-row {
-    height: auto;
-    margin-bottom: 1;
-}
-
-.stat-card {
-    height: auto;
-    min-width: 20;
-    margin-right: 2;
-    padding: 1 2;
-    background: #151d2e;
-    border: round #38bdf8;
-}
-
-.stat-card-num {
-    font-size: 24;
-    text-style: bold;
-    color: #38bdf8;
-}
-
-.stat-card-label {
-    color: #94a3b8;
-}
-
-/* Config Tab */
-.config-section {
-    background: #151d2e;
-    border: round #334155;
-    padding: 1 2;
-    margin-bottom: 1;
-    height: auto;
-}
-"""
+def _price_text(job: dict[str, Any]) -> str:
+    if job.get("hourly_min"):
+        low = job["hourly_min"]
+        high = job.get("hourly_max") or low
+        if low == high:
+            return f"{low:g}/时"
+        return f"{low:g}-{high:g}/时"
+    return (job.get("price_text") or "")[:16]
 
 
-class TutorWatcherApp(App):
-    CSS = TUI_CSS
-    TITLE = "zjjjzx 智能家教监控终端"
-    SUB_TITLE = "TUI Dashboard v0.2.0"
+def _date_text(value: str | None) -> str:
+    return (value or "")[:10]
+
+
+def _join(value: Any) -> str:
+    if isinstance(value, (list, tuple)):
+        return "、".join(str(item) for item in value if item)
+    return str(value or "")
+
+
+def _tags_text(job: dict[str, Any]) -> str:
+    return "·".join(label for key, label in TAG_LABELS if job.get(key))
+
+
+def _select_value(value: Any) -> str:
+    if value is None or value is Select.BLANK or value is getattr(Select, "NULL", None):
+        return ""
+    return str(value)
+
+
+def _append_field(text: Text, label: str, value: Any, *, style: str = "") -> None:
+    text_value = "" if value is None else str(value).strip()
+    if not text_value:
+        return
+    text.append(f"{label}：", style="bold")
+    text.append(text_value + "\n", style=style)
+
+
+def _append_match(text: Text, match: dict[str, Any] | None) -> None:
+    if not match:
+        return
+    text.append("\n匹配评分\n", style="bold")
+    if not match.get("hard_pass", True):
+        text.append("未通过规则预筛\n", style="bold red")
+    text.append(f"分数 {float(match.get('score') or 0):.1f}", style="bold green")
+    text.append(f"　{match.get('reason') or ''}\n")
+    if match.get("llm_reason"):
+        text.append(f"语义研判：{match['llm_reason']}\n", style="magenta")
+    for key, item in (match.get("breakdown") or {}).items():
+        label = DIMENSION_NAMES.get(key, key)
+        text.append(
+            f"  {label}  {float(item.get('points') or 0):5.1f}  "
+            f"值 {float(item.get('value') or 0):.2f} × 权重 {float(item.get('weight') or 0):g}  "
+            f"{item.get('note') or ''}\n",
+            style="dim",
+        )
+
+
+class ZjjjzxApp(App[None]):
+    """浙江家教网终端界面。"""
+
+    TITLE = "浙江家教网 · 终端"
+    CSS = """
+    Screen {
+        background: $surface;
+    }
+    #status-bar {
+        height: 1;
+        padding: 0 1;
+        background: $boost;
+        color: $text-muted;
+        text-wrap: nowrap;
+        text-overflow: ellipsis;
+    }
+    #main-tabs, #match-tabs {
+        height: 1fr;
+    }
+    TabPane {
+        padding: 0;
+    }
+    .filter-bar {
+        height: 3;
+        padding: 0 1;
+        align: center middle;
+    }
+    .filter-bar Input {
+        width: 1fr;
+        margin-right: 1;
+    }
+    .filter-bar Select {
+        width: 22;
+        margin-right: 1;
+    }
+    .split {
+        height: 1fr;
+    }
+    .split DataTable {
+        width: 3fr;
+        height: 1fr;
+    }
+    .detail-scroll {
+        width: 2fr;
+        height: 1fr;
+        padding: 0 1;
+        border-left: solid $primary;
+    }
+    .detail {
+        width: 1fr;
+        padding: 0 1 1 1;
+    }
+    """
 
     BINDINGS = [
-        Binding("q", "quit", "退出", show=True),
-        Binding("r", "run_scan", "立即抓取", show=True),
-        Binding("o", "open_report", "打开报告", show=True),
-        Binding("p", "copy_report_path", "复制报告路径", show=True),
-        Binding("c", "copy_candidate_url", "复制链接", show=True),
-        Binding("f", "refresh_data", "刷新", show=True),
+        ("q", "quit", "退出"),
+        ("/", "focus_search", "搜索"),
+        ("escape", "clear_filters", "清空筛选"),
+        ("o", "open_current", "打开"),
+        ("m", "open_map", "地图"),
+        ("p", "show_photo", "照片"),
+        ("r", "crawl", "抓取"),
+        ("f5", "reload_data", "刷新"),
     ]
 
-    def __init__(self, config_path: str = DEFAULT_CONFIG_NAME, **kwargs: Any) -> None:
-        super().__init__(**kwargs)
-        self.config_path_arg = config_path
-        self.config: dict[str, Any] = {}
-        self.store: Store | None = None
-        self.current_candidates: list[dict[str, Any]] = []
-        self.current_rejected: list[dict[str, Any]] = []
-        self.selected_candidate_idx = 0
-        self.selected_rejected_idx = 0
-        self.is_scanning = False
+    def __init__(self, config: dict[str, Any]) -> None:
+        super().__init__()
+        self.config = config
+        self._jobs: list[dict[str, Any]] = []
+        self._teachers: list[dict[str, Any]] = []
+        self._jobs_by_id: dict[str, dict[str, Any]] = {}
+        self._teachers_by_id: dict[str, dict[str, Any]] = {}
+        self._job_matches: dict[str, dict[str, Any]] = {}
+        self._teacher_matches: dict[str, dict[str, Any]] = {}
+        self._match_job_rows: list[dict[str, Any]] = []
+        self._match_teacher_rows: list[dict[str, Any]] = []
+        self._filtered_job_ids: list[str] = []
+        self._filtered_teacher_ids: list[str] = []
+        self._match_job_ids: list[str] = []
+        self._match_teacher_ids: list[str] = []
+        self._photo_paths: dict[str, str] = {}
+        self._job_timer: Any = None
+        self._teacher_timer: Any = None
+        self._busy = False
 
-    def on_mount(self) -> None:
-        load_dotenv()
-        cfg_file = find_file(self.config_path_arg)
-        if cfg_file:
-            self.config = load_config(cfg_file)
-        else:
-            self.config = load_config()
-
-        db_path = self.config.get("storage", {}).get("database", "data/watcher.db")
-        self.store = Store(db_path)
-
-        self.setup_tables()
-        self.refresh_all_data()
-
-    def setup_tables(self) -> None:
-        # Candidates table
-        cand_table = self.query_one("#candidates-table", DataTable)
-        cand_table.cursor_type = "row"
-        cand_table.add_columns(
-            "#", "编号", "评分", "标题 / 科目", "时薪", "距离", "方式", "状态"
-        )
-
-        # Rejected table
-        rej_table = self.query_one("#rejected-table", DataTable)
-        rej_table.cursor_type = "row"
-        rej_table.add_columns("编号", "阶段", "标题", "原因", "测距")
-
-        # Runs table
-        runs_table = self.query_one("#runs-table", DataTable)
-        runs_table.cursor_type = "row"
-        runs_table.add_columns("ID", "开始时间", "抓取量", "新增量", "合格量", "状态")
-
+    # ---------------------------------------------------------------- 结构
     def compose(self) -> ComposeResult:
         yield Header(show_clock=True)
-        with TabbedContent(initial="tab-candidates"):
-            with TabPane("匹配候选", id="tab-candidates"):
-                with Horizontal(id="candidates-split"):
-                    yield DataTable(id="candidates-table")
-                    with ScrollableContainer(id="candidate-detail-container"):
-                        yield Static(id="candidate-detail-content")
-                        with Horizontal(classes="actions-row"):
-                            yield Button("打开原网页", id="btn-open-url", variant="primary")
-                            yield Button("复制网页链接", id="btn-copy-url")
-                            yield Button("打开HTML报告", id="btn-open-report", variant="warning")
-                            yield Button("复制报告路径", id="btn-copy-report")
-                            yield Button("标记为已联系", id="btn-mark-contacted", variant="success")
+        yield Static("正在读取数据…", id="status-bar")
+        with TabbedContent(id="main-tabs"):
+            with TabPane("需求单", id="tab-jobs"):
+                with Horizontal(classes="filter-bar"):
+                    yield Input(placeholder="搜索需求：科目、地址、要求", id="job-search")
+                    yield Select([], prompt="全部城市", allow_blank=True, id="job-city")
+                    yield Select([], prompt="全部科目", allow_blank=True, id="job-subject")
+                with Horizontal(classes="split"):
+                    yield DataTable(
+                        id="job-table",
+                        cursor_type="row",
+                        zebra_stripes=True,
+                        show_row_labels=False,
+                    )
+                    with VerticalScroll(classes="detail-scroll"):
+                        yield Static("选择一条需求查看详情", id="job-detail", classes="detail")
+            with TabPane("教师", id="tab-teachers"):
+                with Horizontal(classes="filter-bar"):
+                    yield Input(placeholder="搜索教师：姓名、学校、专业、经历", id="teacher-search")
+                    yield Select([], prompt="全部城市", allow_blank=True, id="teacher-city")
+                    yield Select([], prompt="全部学历", allow_blank=True, id="teacher-education")
+                with Horizontal(classes="split"):
+                    yield DataTable(
+                        id="teacher-table",
+                        cursor_type="row",
+                        zebra_stripes=True,
+                        show_row_labels=False,
+                    )
+                    with VerticalScroll(classes="detail-scroll"):
+                        yield Static("选择一位教师查看简历", id="teacher-detail", classes="detail")
+            with TabPane("匹配结果", id="tab-matches"):
+                with TabbedContent(id="match-tabs"):
+                    with TabPane("教师 → 需求单", id="tab-match-jobs"):
+                        with Horizontal(classes="split"):
+                            yield DataTable(
+                                id="match-job-table",
+                                cursor_type="row",
+                                zebra_stripes=True,
+                                show_row_labels=False,
+                            )
+                            with VerticalScroll(classes="detail-scroll"):
+                                yield Static(
+                                    "暂无匹配记录", id="match-job-detail", classes="detail"
+                                )
+                    with TabPane("家长 → 教师", id="tab-match-teachers"):
+                        with Horizontal(classes="split"):
+                            yield DataTable(
+                                id="match-teacher-table",
+                                cursor_type="row",
+                                zebra_stripes=True,
+                                show_row_labels=False,
+                            )
+                            with VerticalScroll(classes="detail-scroll"):
+                                yield Static(
+                                    "暂无匹配记录", id="match-teacher-detail", classes="detail"
+                                )
+        yield Footer(compact=True)
 
-            with TabPane("未入选记录", id="tab-rejected"):
-                with Horizontal(id="rejected-split"):
-                    yield DataTable(id="rejected-table")
-                    with ScrollableContainer(id="rejected-detail-container"):
-                        yield Static(id="rejected-detail-content")
+    def on_mount(self) -> None:
+        self.theme = "textual-dark"
+        self._setup_tables()
+        self.reload_data()
+        self.query_one("#job-table", DataTable).focus()
 
-            with TabPane("任务控制与日志", id="tab-runner"):
-                with Horizontal(id="runner-controls"):
-                    yield Button("开始抓取与评估", id="btn-start-scan", variant="success")
-                    yield Checkbox("试运行 (Dry Run)", id="chk-dry-run", value=False)
-                    yield Checkbox("强制忽略时间窗口", id="chk-force-schedule", value=True)
-                    yield Checkbox("极速 Embedding 模式", id="chk-embedding-mode", value=False)
-                    yield Checkbox("跳过所有语义匹配", id="chk-no-llm", value=False)
-                with Horizontal(id="report-bar"):
-                    yield Label("最新报告路径: 检测中...", id="lbl-report-path")
-                    yield Button("打开报告", id="btn-runner-open-report", variant="warning")
-                    yield Button("复制绝对路径", id="btn-runner-copy-report")
-                yield RichLog(id="runner-log", highlight=True, markup=True)
+    def _setup_tables(self) -> None:
+        job_table = self.query_one("#job-table", DataTable)
+        job_table.add_column("编号", width=8)
+        job_table.add_column("年级", width=8)
+        job_table.add_column("科目", width=10)
+        job_table.add_column("课酬", width=11)
+        job_table.add_column("城市/地址", width=24)
+        job_table.add_column("发布", width=10)
+        job_table.add_column("标签", width=10)
+        job_table.add_column("匹配分", width=7)
 
-            with TabPane("历史与统计", id="tab-history"):
-                with Horizontal(classes="stat-card-row"):
-                    with Vertical(classes="stat-card"):
-                        yield Label("0", id="stat-total-listings", classes="stat-card-num")
-                        yield Label("总记录家教", classes="stat-card-label")
-                    with Vertical(classes="stat-card"):
-                        yield Label("0", id="stat-candidates", classes="stat-card-num")
-                        yield Label("合格候选", classes="stat-card-label")
-                    with Vertical(classes="stat-card"):
-                        yield Label("0", id="stat-rejected", classes="stat-card-num")
-                        yield Label("未入选", classes="stat-card-label")
-                    with Vertical(classes="stat-card"):
-                        yield Label("0", id="stat-cached-addr", classes="stat-card-num")
-                        yield Label("测距缓存", classes="stat-card-label")
-                yield DataTable(id="runs-table")
+        teacher_table = self.query_one("#teacher-table", DataTable)
+        teacher_table.add_column("编号", width=8)
+        teacher_table.add_column("姓名", width=8)
+        teacher_table.add_column("学历", width=6)
+        teacher_table.add_column("学校", width=16)
+        teacher_table.add_column("科目", width=18)
+        teacher_table.add_column("意向城市", width=14)
 
-            with TabPane("偏好配置", id="tab-config"):
-                with ScrollableContainer():
-                    yield Static(id="config-summary-view")
+        match_job_table = self.query_one("#match-job-table", DataTable)
+        match_job_table.add_column("分数", width=6)
+        match_job_table.add_column("编号", width=8)
+        match_job_table.add_column("年级", width=8)
+        match_job_table.add_column("科目", width=10)
+        match_job_table.add_column("城市", width=12)
+        match_job_table.add_column("课酬", width=11)
 
-        yield Footer()
+        match_teacher_table = self.query_one("#match-teacher-table", DataTable)
+        match_teacher_table.add_column("分数", width=6)
+        match_teacher_table.add_column("编号", width=8)
+        match_teacher_table.add_column("姓名", width=8)
+        match_teacher_table.add_column("学历", width=6)
+        match_teacher_table.add_column("学校", width=14)
+        match_teacher_table.add_column("科目", width=16)
 
-    def refresh_all_data(self) -> None:
-        if not self.store:
-            return
+    # ---------------------------------------------------------------- 数据
+    def _fetch_snapshot(self) -> dict[str, Any]:
+        """在短事务内读取全部展示数据。"""
+        database = self.config.get("storage", {}).get("database", "data/zjjjzx.db")
+        scope = profile_scope(self.config)
+        with Store(database) as store:
+            jobs = store.list_jobs(limit=2000)
+            teachers = store.list_teachers(limit=2000)
+            job_matches = store.list_matches(scope, "teacher", limit=2000)
+            teacher_matches = store.list_matches(scope, "parent", limit=2000)
+            stats = store.stats()
+        return {
+            "jobs": jobs,
+            "teachers": teachers,
+            "job_matches": job_matches,
+            "teacher_matches": teacher_matches,
+            "stats": stats,
+        }
 
-        # 1. Refresh candidates
-        self.current_candidates = self.store.get_candidates()
-        cand_table = self.query_one("#candidates-table", DataTable)
-        cand_table.clear()
-        for idx, item in enumerate(self.current_candidates, 1):
-            listing = item.get("listing", {})
-            extracted = item.get("extracted", {})
-            dist_val = item.get("distance_meters")
-            dist_str = f"{dist_val / 1000:.1f}km" if dist_val is not None else "未知"
-
-            rate_min = extracted.get("hourly_rate_min")
-            rate_max = extracted.get("hourly_rate_max")
-            if rate_min == rate_max and rate_min is not None:
-                rate_str = f"{rate_min:g}"
-            elif rate_min or rate_max:
-                rate_str = f"{rate_min or '?'}-{rate_max or '?'}"
-            else:
-                rate_str = listing.get("price_text", "面议")
-
-            status = "已通知" if item.get("notified") else "待处理"
-            cand_table.add_row(
-                str(idx),
-                item.get("external_id", ""),
-                f"{item.get('score', 0):g}",
-                listing.get("title", ""),
-                rate_str,
-                dist_str,
-                listing.get("teaching_mode", ""),
-                status,
-                key=str(idx - 1),
-            )
-
-        if self.current_candidates:
-            self.show_candidate_detail(0)
-        else:
-            self.query_one("#candidate-detail-content", Static).update(
-                "[yellow]暂无匹配的候选家教记录。可在「任务控制」标签中发起抓取。[/yellow]"
-            )
-
-        # 2. Refresh rejected
-        self.current_rejected = self.store.get_rejected(limit=100)
-        rej_table = self.query_one("#rejected-table", DataTable)
-        rej_table.clear()
-        for idx, item in enumerate(self.current_rejected):
-            listing = item.get("listing", {})
-            dist_val = item.get("distance_meters")
-            dist_str = f"{dist_val / 1000:.1f}km" if dist_val is not None else "未知"
-            rej_table.add_row(
-                item.get("external_id", ""),
-                item.get("stage", ""),
-                listing.get("title", ""),
-                item.get("reason", ""),
-                dist_str,
-                key=str(idx),
-            )
-
-        if self.current_rejected:
-            self.show_rejected_detail(0)
-        else:
-            self.query_one("#rejected-detail-content", Static).update("[green]暂无未入选记录。[/green]")
-
-        # 3. Refresh Stats
-        stats = self.store.get_stats()
-        self.query_one("#stat-total-listings", Label).update(str(stats["total_listings"]))
-        self.query_one("#stat-candidates", Label).update(str(stats["candidates"]))
-        self.query_one("#stat-rejected", Label).update(str(stats["rejected"]))
-        self.query_one("#stat-cached-addr", Label).update(str(stats["cached_addresses"]))
-
-        # 4. Refresh Runs
-        runs_table = self.query_one("#runs-table", DataTable)
-        runs_table.clear()
-        runs = self.store.get_runs(limit=30)
-        for r in runs:
-            status_text = "成功" if not r.get("error") else f"异常: {r.get('error')}"
-            runs_table.add_row(
-                str(r["id"]),
-                r["started_at"][:19].replace("T", " "),
-                str(r["fetched"]),
-                str(r["new_count"]),
-                str(r["candidate_count"]),
-                status_text,
-            )
-
-        # 5. Refresh Config summary
-        self.update_config_view()
-
-        # 6. Refresh report path label in runner tab
-        report_path_obj = Path(self.config.get("storage", {}).get("report", "data/report.html")).resolve()
+    def reload_data(self) -> None:
         try:
-            lbl = self.query_one("#lbl-report-path", Label)
-            if report_path_obj.is_file():
-                lbl.update(f"最新报告路径: {report_path_obj}")
-            else:
-                lbl.update("最新报告路径: 尚未生成 (抓取后自动生成)")
-        except Exception:
-            pass
-
-    def show_candidate_detail(self, index: int) -> None:
-        if index < 0 or index >= len(self.current_candidates):
+            snapshot = self._fetch_snapshot()
+        except Exception as error:  # 数据库缺失或损坏时保持界面可用
+            self.notify(f"读取数据失败：{error}", severity="error", timeout=8)
+            self._set_status(f"读取数据失败：{error}")
             return
-        self.selected_candidate_idx = index
-        item = self.current_candidates[index]
-        listing = item.get("listing", {})
-        extracted = item.get("extracted", {})
-        dist_val = item.get("distance_meters")
-        dist_str = f"{dist_val / 1000:.2f} 公里" if dist_val is not None else "未知"
+        self._apply_snapshot(snapshot)
 
-        rate_min = extracted.get("hourly_rate_min")
-        rate_max = extracted.get("hourly_rate_max")
-        rate_str = (
-            f"{rate_min} 元/时"
-            if rate_min == rate_max and rate_min is not None
-            else f"{rate_min or '?'}-{rate_max or '?'} 元/时"
+    def _apply_snapshot(self, snapshot: dict[str, Any]) -> None:
+        self._jobs = snapshot["jobs"]
+        self._teachers = snapshot["teachers"]
+        self._jobs_by_id = {job["ext_id"]: job for job in self._jobs}
+        self._teachers_by_id = {teacher["ext_id"]: teacher for teacher in self._teachers}
+        self._job_matches = {
+            item["item_id"]: item
+            for item in snapshot["job_matches"]
+            if item.get("item_type") == "job"
+        }
+        self._teacher_matches = {
+            item["item_id"]: item
+            for item in snapshot["teacher_matches"]
+            if item.get("item_type") == "teacher"
+        }
+        self._match_job_rows = list(snapshot["job_matches"])
+        self._match_teacher_rows = list(snapshot["teacher_matches"])
+
+        self._refresh_filter_options()
+        self._render_jobs()
+        self._render_teachers()
+        self._render_matches()
+        self._update_stats(snapshot["stats"])
+
+    def _refresh_filter_options(self) -> None:
+        cities = sorted({job["city"] for job in self._jobs if job.get("city")})
+        subjects = sorted(
+            {
+                subject
+                for job in self._jobs
+                for subject in (
+                    job.get("subjects") or ([job["subject"]] if job.get("subject") else [])
+                )
+                if subject
+            }
         )
-        income_str = f"{extracted.get('total_income')} 元" if extracted.get("total_income") else "无法预估"
+        teacher_cities = sorted(
+            {
+                city
+                for teacher in self._teachers
+                for city in (teacher.get("cities") or [])
+                if city
+            }
+        )
+        educations = sorted(
+            {teacher["education"] for teacher in self._teachers if teacher.get("education")}
+        )
+        self._refresh_select("#job-city", cities)
+        self._refresh_select("#job-subject", subjects)
+        self._refresh_select("#teacher-city", teacher_cities)
+        self._refresh_select("#teacher-education", educations)
 
-        report_path_obj = Path(self.config.get("storage", {}).get("report", "data/report.html")).resolve()
-        report_path_str = str(report_path_obj)
-        detail_url_str = listing.get("detail_url") or "https://zjjjzx.com/teacher/"
+    def _refresh_select(self, selector: str, values: list[str]) -> None:
+        select = self.query_one(selector, Select)
+        current = _select_value(select.value)
+        select.set_options([(value, value) for value in values])
+        if current and current in values:
+            select.value = current
 
-        content = f"""[b class="detail-title"]#{index + 1} {listing.get('title', '')}[/b]
-[dim class="detail-sub"]编号: {item.get('external_id')} | 发布时间: {listing.get('publish_date')} | 综合评分: [bold green]{item.get('score', 0):g}[/bold green][/dim]
+    def _update_stats(self, stats: dict[str, Any]) -> None:
+        jobs = stats.get("jobs", len(self._jobs))
+        teachers = stats.get("teachers", len(self._teachers))
+        latest = (stats.get("latest_publish") or "")[:16].replace("T", " ")
+        self.sub_title = f"需求 {jobs} · 教师 {teachers}"
+        self._set_status(
+            f"需求 {jobs} · 教师 {teachers} · 匹配 师→需 {len(self._match_job_rows)} · "
+            f"家→师 {len(self._match_teacher_rows)} · 最新发布 {latest or '—'} · "
+            "r 抓取　F5 刷新　q 退出"
+        )
 
-[b]▍核心指标[/b]
-  • [cyan]测距距离:[/cyan] [bold]{dist_str}[/bold]
-  • [cyan]预估时薪:[/cyan] [bold yellow]{rate_str}[/bold yellow]
-  • [cyan]预计总收益:[/cyan] {income_str}
-  • [cyan]年级/科目:[/cyan] {listing.get('grade')} · {listing.get('subject')}
-  • [cyan]授课方式:[/cyan] {listing.get('teaching_mode')}
-  • [cyan]授课时间:[/cyan] {extracted.get('schedule_text') or listing.get('teaching_time')}
-  • [cyan]地址区域:[/cyan] {listing.get('address')}
+    # ---------------------------------------------------------------- 渲染
+    def _render_jobs(self) -> None:
+        table = self.query_one("#job-table", DataTable)
+        search = self.query_one("#job-search", Input).value.strip().lower()
+        city = _select_value(self.query_one("#job-city", Select).value)
+        subject = _select_value(self.query_one("#job-subject", Select).value)
 
-[b]▍可复制绝对路径与网络链接[/b]
-  • [cyan]网页详情地址:[/cyan] {detail_url_str}
-  • [cyan]HTML报告路径:[/cyan] {report_path_str}
-
-[b]▍LLM 推荐理由[/b]
-[div class="detail-reason"]{item.get('llm_reason') or '无评估信息'}[/div]
-
-[b]▍要求与详情[/b]
-[dim]{listing.get('requirements') or '无特别要求'}[/dim]
-
-[b]▍抓取原文[/b]
-[div class="detail-raw"]{listing.get('raw_text', '')}[/div]
-"""
-        self.query_one("#candidate-detail-content", Static).update(content)
-
-    def show_rejected_detail(self, index: int) -> None:
-        if index < 0 or index >= len(self.current_rejected):
-            return
-        self.selected_rejected_idx = index
-        item = self.current_rejected[index]
-        listing = item.get("listing", {})
-        dist_val = item.get("distance_meters")
-        dist_str = f"{dist_val / 1000:.2f} 公里" if dist_val is not None else "未测得"
-
-        content = f"""[b class="detail-title"]{listing.get('title', '未入选条目')}[/b]
-[dim]编号: {item.get('external_id')} | 更新时间: {item.get('updated_at')[:19].replace('T', ' ')}[/dim]
-
-[b]▍未通过阶段[/b]
-[bold red]{item.get('stage')}[/bold red]
-
-[b]▍拒绝原因[/b]
-[div class="detail-reason"][red]{item.get('reason')}[/red][/div]
-
-[b]▍家教信息快照[/b]
-  • 区域地址: {listing.get('address')}
-  • 驾车测距: {dist_str}
-  • 价格原文: {listing.get('price_text')}
-  • 年级科目: {listing.get('grade')} · {listing.get('subject')}
-  • 授课方式: {listing.get('teaching_mode')}
-
-[b]▍原始详情[/b]
-[div class="detail-raw"]{listing.get('raw_text', '')}[/div]
-"""
-        self.query_one("#rejected-detail-content", Static).update(content)
-
-    def update_config_view(self) -> None:
-        issues = validate_config(self.config)
-        maps_cfg = self.config.get("maps", {})
-        map_ak_set = bool(os.getenv(maps_cfg.get("api_key_env", "BAIDU_MAP_AK")))
-        llm_cfg = self.config.get("llm", {})
-        llm_ak_set = bool(os.getenv(llm_cfg.get("api_key_env", "DEEPSEEK_API_KEY")))
-        profile = self.config.get("profile", {})
-
-        status_text = "[bold green]✓ 所有必要配置正常[/bold green]" if not issues else f"[bold red]发现 {len(issues)} 项警告[/bold red]"
-
-        content = f"""[b class="detail-title"]配置与运行状态[/b]
-状态: {status_text}
-
-[b]▍数据源[/b]
-  • 目标地址: {self.config.get('source', {}).get('url')}
-  • 目标城市: {self.config.get('source', {}).get('city')}
-
-[b]▍地图与距离测算[/b]
-  • 百度地图 AK: {"[green]已配置[/green]" if map_ak_set else "[red]未检测到环境变量[/red]"}
-  • 测距原点: {maps_cfg.get('origin', '未设置')}
-  • 最大限制: {profile.get('max_distance_meters', 10000) / 1000:.1f} 公里
-
-[b]▍LLM 语义模型[/b]
-  • 供应商模型: {llm_cfg.get('model', 'deepseek-v4-flash')}
-  • API Key: {"[green]已配置[/green]" if llm_ak_set else "[red]未设置[/red]"}
-
-[b]▍匹配偏好设定[/b]
-  • 偏好区域: {', '.join(profile.get('areas', [])) or '不限'}
-  • 允许科目: {', '.join(profile.get('subjects', [])) or '不限'}
-  • 允许线上: {"是" if profile.get('allow_online') else "否"}
-  • 用户性别: {profile.get('user_gender') or '未设置'}
-
-[b]▍自然语言条件设定 (Prompt Conditions)[/b]
-[div class="detail-reason"]{profile.get('conditions', '未设置')}[/div]
-"""
-        self.query_one("#config-summary-view", Static).update(content)
-
-    def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
-        if event.data_table.id == "candidates-table":
-            if event.row_key and event.row_key.value is not None:
-                idx = int(event.row_key.value)
-                self.show_candidate_detail(idx)
-        elif event.data_table.id == "rejected-table":
-            if event.row_key and event.row_key.value is not None:
-                idx = int(event.row_key.value)
-                self.show_rejected_detail(idx)
-
-    def on_button_pressed(self, event: Button.Pressed) -> None:
-        button_id = event.button.id
-        if button_id == "btn-start-scan":
-            self.action_run_scan()
-        elif button_id == "btn-open-url":
-            self.open_current_candidate_url()
-        elif button_id == "btn-copy-url":
-            self.copy_current_candidate_url()
-        elif button_id in ("btn-open-report", "btn-runner-open-report"):
-            self.action_open_report()
-        elif button_id in ("btn-copy-report", "btn-runner-copy-report"):
-            self.action_copy_report_path()
-        elif button_id == "btn-mark-contacted":
-            self.mark_current_candidate_contacted()
-
-    def safe_open_target(self, target: str | Path) -> bool:
-        try:
-            target_str = str(target)
-            path_obj = Path(target_str)
-            if path_obj.is_file():
-                resolved = str(path_obj.resolve())
-                if sys.platform == "win32" and hasattr(os, "startfile"):
-                    os.startfile(resolved)
-                    return True
-                else:
-                    webbrowser.open(path_obj.resolve().as_uri())
-                    return True
-            else:
-                if sys.platform == "win32" and hasattr(os, "startfile"):
-                    try:
-                        os.startfile(target_str)
-                        return True
-                    except Exception:
-                        pass
-                webbrowser.open(target_str)
-                return True
-        except Exception as err:
-            self.notify(f"打开失败: {err}", severity="error")
-            return False
-
-    def safe_copy_text(self, text: str, description: str = "内容") -> bool:
-        copied = False
-        try:
-            import pyperclip
-            pyperclip.copy(text)
-            copied = True
-        except Exception:
-            pass
-        if not copied and sys.platform == "win32":
-            try:
-                import subprocess
-                subprocess.run(["clip"], input=text.encode("utf-16"), check=True)
-                copied = True
-            except Exception:
-                pass
-        if copied:
-            self.notify(f"已复制{description}到剪贴板！")
-            return True
-        else:
-            self.notify(f"复制失败，请手动划词复制: {text}", severity="warning")
-            return False
-
-    def open_current_candidate_url(self) -> None:
-        if not self.current_candidates or self.selected_candidate_idx >= len(self.current_candidates):
-            return
-        item = self.current_candidates[self.selected_candidate_idx]
-        url = item.get("listing", {}).get("detail_url") or "https://zjjjzx.com/teacher/"
-        if self.safe_open_target(url):
-            self.notify(f"已在浏览器中打开: {url}")
-
-    def copy_current_candidate_url(self) -> None:
-        if not self.current_candidates or self.selected_candidate_idx >= len(self.current_candidates):
-            return
-        item = self.current_candidates[self.selected_candidate_idx]
-        url = item.get("listing", {}).get("detail_url") or "https://zjjjzx.com/teacher/"
-        self.safe_copy_text(url, "原网页链接")
-
-    def action_copy_candidate_url(self) -> None:
-        self.copy_current_candidate_url()
-
-    def action_copy_report_path(self) -> None:
-        report_path = Path(self.config.get("storage", {}).get("report", "data/report.html")).resolve()
-        self.safe_copy_text(str(report_path), "HTML报告绝对路径")
-
-    def mark_current_candidate_contacted(self) -> None:
-        if not self.store or not self.current_candidates:
-            return
-        if self.selected_candidate_idx >= len(self.current_candidates):
-            return
-        item = self.current_candidates[self.selected_candidate_idx]
-        ext_id = item["external_id"]
-        self.store.mark_notified(ext_id, True)
-        self.store.update_user_decision(ext_id, "已联系")
-        self.notify(f"已标记 [{ext_id}] 为已联系", severity="information")
-        self.refresh_all_data()
-
-    def action_run_scan(self) -> None:
-        if self.is_scanning:
-            self.notify("当前抓取任务正在执行中，请稍候...", severity="warning")
-            return
-        self.is_scanning = True
-        btn = self.query_one("#btn-start-scan", Button)
-        btn.disabled = True
-        btn.label = "抓取中..."
-        self.notify("开始执行家教抓取与匹配流水线...")
-
-        dry_run = self.query_one("#chk-dry-run", Checkbox).value
-        no_llm = self.query_one("#chk-no-llm", Checkbox).value
-        force = self.query_one("#chk-force-schedule", Checkbox).value
-        use_embedding = self.query_one("#chk-embedding-mode", Checkbox).value
-        matcher_mode = "embedding" if use_embedding else "llm"
-
-        self.run_scan_worker(dry_run=dry_run, no_llm=no_llm, force=force, matcher_mode=matcher_mode)
-
-    @work(thread=True)
-    def run_scan_worker(self, dry_run: bool, no_llm: bool, force: bool, matcher_mode: str = "llm") -> None:
-        runner_log = self.query_one("#runner-log", RichLog)
-
-        def log_ui(msg: str) -> None:
-            self.call_from_thread(runner_log.write, msg)
-
-        def on_event(event: str, data: dict[str, Any]) -> None:
-            if event == "run_started":
-                log_ui(f"[bold cyan]▶ 任务启动[/bold cyan] (Run #{data.get('run_id')}): 请求 {data.get('url')}")
-            elif event == "stage_change":
-                log_ui(f"[bold cyan]▶ {data.get('message')}[/bold cyan]")
-            elif event == "listings_fetched":
-                log_ui(f"[bold green]✓ 抓取成功:[/bold green] 获取到 {data.get('count')} 条家教需求")
-            elif event == "eval_progress":
-                res_tag = "[green]✓通过[/green]" if data.get("passed") else "[dim red]✗排除[/dim red]"
-                listing = data.get("listing")
-                log_ui(f"[cyan]  [{data.get('completed')}/{data.get('total')}] {res_tag} [{listing.external_id}] {listing.title[:16]}[/cyan]")
-            elif event == "candidate_added":
-                listing = data.get("listing")
-                log_ui(
-                    f"[bold green]★ 发现候选:[/bold green] [{listing.external_id}] {listing.title} "
-                    f"([yellow]{data.get('points')}分[/yellow], 距离: {data.get('distance_meters', 0)/1000:.1f}km)"
+        rows: list[dict[str, Any]] = []
+        for job in self._jobs:
+            haystack = " ".join(
+                str(job.get(key) or "")
+                for key in (
+                    "title",
+                    "subject",
+                    "requirements",
+                    "address",
+                    "city",
+                    "teaching_time",
+                    "student_situation",
+                    "raw_text",
                 )
-            elif event == "rejected_item":
-                listing = data.get("listing")
-                log_ui(f"[dim]✗ 排除条目: [{listing.external_id}] {data.get('stage')} · {data.get('reason')}[/dim]")
-            elif event == "report_generated":
-                log_ui(f"[bold magenta]📄 报告已写入:[/bold magenta] {data.get('path')}")
-            elif event == "log":
-                color = "red" if data.get("level") == "error" else "yellow" if data.get("level") == "warn" else "white"
-                log_ui(f"[{color}]{data.get('message')}[/{color}]")
+            ).lower()
+            if search and search not in haystack:
+                continue
+            if city and job.get("city") != city:
+                continue
+            if subject and subject not in (job.get("subjects") or [job.get("subject")]):
+                continue
+            rows.append(job)
 
-        try:
-            res = run_pipeline(
-                config=self.config,
-                dry_run=dry_run,
-                ignore_schedule=force,
-                enable_llm=not no_llm,
-                matcher_mode=matcher_mode,
-                concurrency=5,
-                on_event=on_event,
+        self._filtered_job_ids = [job["ext_id"] for job in rows]
+        table.clear()
+        for job in rows:
+            match = self._job_matches.get(job["ext_id"])
+            score = f"{float(match['score']):.0f}" if match else "—"
+            table.add_row(
+                job["ext_id"],
+                job.get("grade") or "—",
+                job.get("subject") or "—",
+                _price_text(job),
+                f"{job.get('city') or ''} {job.get('address') or ''}".strip() or "—",
+                _date_text(job.get("publish_date")),
+                _tags_text(job) or "—",
+                score,
+                key=job["ext_id"],
             )
-            if res.get("outside_schedule"):
-                log_ui("[yellow]当前不在配置的时间窗口内。勾选「强制忽略时间窗口」可跳过限制。[/yellow]")
-            else:
-                log_ui(
-                    f"[bold green]任务完成！[/bold green] "
-                    f"本次抓取 {res.get('fetched')} 条，新增 {res.get('new_count')} 条，合格候选 {len(res.get('candidates', []))} 条"
-                )
-        except Exception as err:
-            log_ui(f"[bold red]抓取过程发生异常：[/bold red] {err}")
-        finally:
-            def reset_btn() -> None:
-                self.is_scanning = False
-                btn = self.query_one("#btn-start-scan", Button)
-                btn.disabled = False
-                btn.label = "开始抓取与评估"
-                self.refresh_all_data()
-
-            self.call_from_thread(reset_btn)
-
-    def action_open_report(self) -> None:
-        report_path = Path(self.config.get("storage", {}).get("report", "data/report.html")).resolve()
-        if report_path.is_file():
-            if self.safe_open_target(report_path):
-                self.notify(f"已在默认浏览器打开报告: {report_path.name}")
+        if rows:
+            table.move_cursor(row=0)
+            self._render_job_detail(rows[0], self._job_matches.get(rows[0]["ext_id"]))
         else:
-            self.notify("报告文件尚未生成，请先执行抓取", severity="warning")
+            self.query_one("#job-detail", Static).update(Text("没有符合筛选条件的需求"))
 
-    def action_refresh_data(self) -> None:
-        self.refresh_all_data()
-        self.notify("数据已刷新")
+    def _render_teachers(self) -> None:
+        table = self.query_one("#teacher-table", DataTable)
+        search = self.query_one("#teacher-search", Input).value.strip().lower()
+        city = _select_value(self.query_one("#teacher-city", Select).value)
+        education = _select_value(self.query_one("#teacher-education", Select).value)
 
+        rows: list[dict[str, Any]] = []
+        for teacher in self._teachers:
+            haystack = " ".join(
+                [
+                    str(teacher.get("name") or ""),
+                    str(teacher.get("school") or ""),
+                    str(teacher.get("major") or ""),
+                    str(teacher.get("experience") or ""),
+                    str(teacher.get("self_intro") or ""),
+                    _join(teacher.get("subjects")),
+                    _join(teacher.get("cities")),
+                ]
+            ).lower()
+            if search and search not in haystack:
+                continue
+            if city and city not in (teacher.get("cities") or []):
+                continue
+            if education and teacher.get("education") != education:
+                continue
+            rows.append(teacher)
 
-def run_tui(config_path: str = DEFAULT_CONFIG_NAME) -> None:
-    if sys.platform == "win32":
+        self._filtered_teacher_ids = [teacher["ext_id"] for teacher in rows]
+        table.clear()
+        for teacher in rows:
+            table.add_row(
+                teacher["ext_id"],
+                teacher.get("name") or "—",
+                teacher.get("education") or "—",
+                teacher.get("school") or "—",
+                _join(teacher.get("subjects")) or "—",
+                _join(teacher.get("cities")) or "—",
+                key=teacher["ext_id"],
+            )
+        if rows:
+            table.move_cursor(row=0)
+            self._render_teacher_detail(rows[0])
+        else:
+            self.query_one("#teacher-detail", Static).update(Text("没有符合筛选条件的教师"))
+
+    def _render_matches(self) -> None:
+        job_table = self.query_one("#match-job-table", DataTable)
+        job_table.clear()
+        self._match_job_ids = []
+        for match in self._match_job_rows:
+            job = self._jobs_by_id.get(match["item_id"], {})
+            self._match_job_ids.append(match["item_id"])
+            job_table.add_row(
+                f"{float(match.get('score') or 0):.0f}",
+                match["item_id"],
+                job.get("grade") or "—",
+                job.get("subject") or "—",
+                job.get("city") or "—",
+                _price_text(job) if job else "—",
+                key=match["item_id"],
+            )
+        if self._match_job_rows:
+            job_table.move_cursor(row=0)
+            self._render_match_job(self._match_job_rows[0])
+        else:
+            self.query_one("#match-job-detail", Static).update(
+                Text("暂无匹配记录。先运行 zjjjzx match，或按 r 抓取后重试。")
+            )
+
+        teacher_table = self.query_one("#match-teacher-table", DataTable)
+        teacher_table.clear()
+        self._match_teacher_ids = []
+        for match in self._match_teacher_rows:
+            teacher = self._teachers_by_id.get(match["item_id"], {})
+            self._match_teacher_ids.append(match["item_id"])
+            teacher_table.add_row(
+                f"{float(match.get('score') or 0):.0f}",
+                match["item_id"],
+                teacher.get("name") or "—",
+                teacher.get("education") or "—",
+                teacher.get("school") or "—",
+                _join(teacher.get("subjects")) or "—",
+                key=match["item_id"],
+            )
+        if self._match_teacher_rows:
+            teacher_table.move_cursor(row=0)
+            self._render_match_teacher(self._match_teacher_rows[0])
+        else:
+            self.query_one("#match-teacher-detail", Static).update(
+                Text("暂无匹配记录。先运行 zjjjzx match --role parent。")
+            )
+
+    # ---------------------------------------------------------------- 详情
+    def _job_text(
+        self, job: dict[str, Any] | None, match: dict[str, Any] | None = None
+    ) -> Text:
+        text = Text()
+        if not job:
+            text.append("该需求已不在库中\n")
+            _append_match(text, match)
+            return text
+        text.append(f"{job['ext_id']} · {job.get('title') or '未命名需求'}\n", style="bold")
+        _append_field(text, "城市/地址", f"{job.get('city') or ''} {job.get('address') or ''}".strip())
+        _append_field(text, "课酬", job.get("price_text") or _price_text(job))
+        _append_field(text, "年级/科目", f"{job.get('grade') or '—'} / {job.get('subject') or '—'}")
+        _append_field(
+            text,
+            "授课方式",
+            f"{job.get('teaching_mode') or '—'} · 学生性别 {job.get('student_gender') or '未标注'}",
+        )
+        _append_field(text, "发布时间", (job.get("publish_date") or "").replace("T", " ")[:16])
+        _append_field(text, "标签", _tags_text(job))
+        _append_field(text, "服务费", job.get("service_fee"))
+        _append_field(text, "授课时间", job.get("teaching_time"))
+        _append_field(text, "学生情况", job.get("student_situation"))
+        _append_field(text, "完整要求", job.get("requirements"))
+        link = map_url(job, self.config.get("maps", {}).get("provider", "amap"))
+        if link:
+            text.append("\n地图：", style="bold")
+            text.append(link + "\n", style="underline")
+        if job.get("source_url"):
+            text.append("来源：", style="bold")
+            text.append(job["source_url"] + "\n", style="underline")
+        _append_match(text, match or self._job_matches.get(job["ext_id"]))
+        return text
+
+    def _teacher_text(
+        self, teacher: dict[str, Any] | None, match: dict[str, Any] | None = None
+    ) -> Text:
+        text = Text()
+        if not teacher:
+            text.append("该教师已不在库中\n")
+            _append_match(text, match)
+            return text
+        text.append(f"{teacher['ext_id']} · {teacher.get('name') or '未署名'}\n", style="bold")
+        _append_field(text, "性别", teacher.get("gender"))
+        _append_field(text, "学历", teacher.get("education"))
+        _append_field(text, "学校/专业", f"{teacher.get('school') or '—'} / {teacher.get('major') or '—'}")
+        _append_field(text, "可教科目", _join(teacher.get("subjects")))
+        _append_field(text, "授课方式", _join(teacher.get("modes")))
+        _append_field(text, "意向城市", _join(teacher.get("cities")))
+        _append_field(text, "照片", teacher.get("photo_url"), style="underline")
+        _append_field(text, "教学经验", teacher.get("experience"))
+        _append_field(text, "自我介绍", teacher.get("self_intro"))
+        _append_field(text, "证书资质", teacher.get("certificates"))
+        if teacher.get("source_url"):
+            text.append("来源：", style="bold")
+            text.append(teacher["source_url"] + "\n", style="underline")
+        cached = self._photo_paths.get(teacher["ext_id"])
+        if cached:
+            text.append("照片缓存：", style="bold")
+            text.append(cached + "\n", style="green")
+        _append_match(text, match or self._teacher_matches.get(teacher["ext_id"]))
+        return text
+
+    def _render_job_detail(
+        self, job: dict[str, Any] | None, match: dict[str, Any] | None = None
+    ) -> None:
+        self.query_one("#job-detail", Static).update(self._job_text(job, match))
+
+    def _render_teacher_detail(
+        self, teacher: dict[str, Any] | None, match: dict[str, Any] | None = None
+    ) -> None:
+        self.query_one("#teacher-detail", Static).update(self._teacher_text(teacher, match))
+
+    def _render_match_job(self, match: dict[str, Any]) -> None:
+        job = self._jobs_by_id.get(match["item_id"])
+        self.query_one("#match-job-detail", Static).update(self._job_text(job, match))
+
+    def _render_match_teacher(self, match: dict[str, Any]) -> None:
+        teacher = self._teachers_by_id.get(match["item_id"])
+        self.query_one("#match-teacher-detail", Static).update(
+            self._teacher_text(teacher, match)
+        )
+
+    def _set_status(self, message: str) -> None:
+        self.query_one("#status-bar", Static).update(message)
+
+    # ---------------------------------------------------------------- 事件
+    @on(Input.Changed, "#job-search")
+    def _job_search_changed(self, event: Input.Changed) -> None:
+        if self._job_timer is not None:
+            self._job_timer.stop()
+        self._job_timer = self.set_timer(0.25, self._render_jobs)
+
+    @on(Input.Submitted, "#job-search")
+    def _job_search_submitted(self, event: Input.Submitted) -> None:
+        if self._job_timer is not None:
+            self._job_timer.stop()
+        self._render_jobs()
+
+    @on(Input.Changed, "#teacher-search")
+    def _teacher_search_changed(self, event: Input.Changed) -> None:
+        if self._teacher_timer is not None:
+            self._teacher_timer.stop()
+        self._teacher_timer = self.set_timer(0.25, self._render_teachers)
+
+    @on(Input.Submitted, "#teacher-search")
+    def _teacher_search_submitted(self, event: Input.Submitted) -> None:
+        if self._teacher_timer is not None:
+            self._teacher_timer.stop()
+        self._render_teachers()
+
+    def on_select_changed(self, event: Select.Changed) -> None:
+        if event.select.id in ("job-city", "job-subject"):
+            self._render_jobs()
+        elif event.select.id in ("teacher-city", "teacher-education"):
+            self._render_teachers()
+
+    def on_tabbed_content_tab_activated(self, event: TabbedContent.TabActivated) -> None:
+        """切换标签后把焦点交给对应表格，避免焦点滞留在隐藏面板。"""
+        if event.pane is None or event.pane.id is None:
+            return
+        if event.tabbed_content.id == "main-tabs":
+            self._focus_pane(event.pane.id)
+        elif (
+            event.tabbed_content.id == "match-tabs"
+            and self._active_pane() == "tab-matches"
+        ):
+            self._focus_pane("tab-matches")
+
+    def _focus_pane(self, pane_id: str) -> None:
+        selector = {
+            "tab-jobs": "#job-table",
+            "tab-teachers": "#teacher-table",
+            "tab-matches": (
+                "#match-job-table"
+                if self._active_match_pane() == "tab-match-jobs"
+                else "#match-teacher-table"
+            ),
+        }.get(pane_id)
+        if selector:
+            self.query_one(selector, DataTable).focus()
+
+    def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted) -> None:
+        table_id = event.data_table.id
+        key = str(event.row_key.value)
+        if table_id == "job-table":
+            self._render_job_detail(self._jobs_by_id.get(key), self._job_matches.get(key))
+        elif table_id == "teacher-table":
+            self._render_teacher_detail(self._teachers_by_id.get(key))
+        elif table_id == "match-job-table":
+            match = self._job_matches.get(key)
+            if match is None:
+                match = next(
+                    (item for item in self._match_job_rows if item["item_id"] == key), None
+                )
+            if match:
+                self._render_match_job(match)
+        elif table_id == "match-teacher-table":
+            match = self._teacher_matches.get(key)
+            if match is None:
+                match = next(
+                    (item for item in self._match_teacher_rows if item["item_id"] == key), None
+                )
+            if match:
+                self._render_match_teacher(match)
+
+    # ---------------------------------------------------------------- 快捷键
+    def _active_pane(self) -> str:
+        return self.query_one("#main-tabs", TabbedContent).active or "tab-jobs"
+
+    def _active_match_pane(self) -> str:
+        return self.query_one("#match-tabs", TabbedContent).active or "tab-match-jobs"
+
+    def _current_job(self) -> dict[str, Any] | None:
+        pane = self._active_pane()
+        if pane == "tab-jobs":
+            table = self.query_one("#job-table", DataTable)
+            index = table.cursor_row
+            if 0 <= index < len(self._filtered_job_ids):
+                return self._jobs_by_id.get(self._filtered_job_ids[index])
+        elif pane == "tab-matches":
+            if self._active_match_pane() == "tab-match-jobs":
+                table = self.query_one("#match-job-table", DataTable)
+                index = table.cursor_row
+                if 0 <= index < len(self._match_job_ids):
+                    return self._jobs_by_id.get(self._match_job_ids[index])
+        return None
+
+    def _current_teacher(self) -> dict[str, Any] | None:
+        pane = self._active_pane()
+        if pane == "tab-teachers":
+            table = self.query_one("#teacher-table", DataTable)
+            index = table.cursor_row
+            if 0 <= index < len(self._filtered_teacher_ids):
+                return self._teachers_by_id.get(self._filtered_teacher_ids[index])
+        elif pane == "tab-matches":
+            if self._active_match_pane() == "tab-match-teachers":
+                table = self.query_one("#match-teacher-table", DataTable)
+                index = table.cursor_row
+                if 0 <= index < len(self._match_teacher_ids):
+                    return self._teachers_by_id.get(self._match_teacher_ids[index])
+        return None
+
+    def _site_url(self, path: str) -> str:
+        base = self.config.get("source", {}).get("base_url", "https://www.zjjjzx.com")
+        return base.rstrip("/") + "/" + path.lstrip("/")
+
+    def action_focus_search(self) -> None:
+        pane = self._active_pane()
+        if pane == "tab-jobs":
+            self.query_one("#job-search", Input).focus()
+        elif pane == "tab-teachers":
+            self.query_one("#teacher-search", Input).focus()
+        elif pane == "tab-matches":
+            self.query_one(
+                "#match-job-table" if self._active_match_pane() == "tab-match-jobs"
+                else "#match-teacher-table",
+                DataTable,
+            ).focus()
+
+    def action_clear_filters(self) -> None:
+        pane = self._active_pane()
+        if pane == "tab-jobs":
+            self.query_one("#job-search", Input).value = ""
+            self.query_one("#job-city", Select).clear()
+            self.query_one("#job-subject", Select).clear()
+            self._render_jobs()
+            self.query_one("#job-table", DataTable).focus()
+        elif pane == "tab-teachers":
+            self.query_one("#teacher-search", Input).value = ""
+            self.query_one("#teacher-city", Select).clear()
+            self.query_one("#teacher-education", Select).clear()
+            self._render_teachers()
+            self.query_one("#teacher-table", DataTable).focus()
+
+    def action_open_current(self) -> None:
+        job = self._current_job()
+        if job:
+            link = map_url(job, self.config.get("maps", {}).get("provider", "amap"))
+            link = link or job.get("source_url") or self._site_url("")
+            self._open_link(link, "需求")
+            return
+        teacher = self._current_teacher()
+        if teacher:
+            link = teacher.get("source_url") or self._site_url(
+                self.config.get("source", {}).get("teacher_path", "/teacher/")
+            )
+            self._open_link(link, "教师简历")
+            return
+        self.notify("当前视图没有可打开的条目")
+
+    def action_open_map(self) -> None:
+        job = self._current_job()
+        if not job:
+            self.notify("当前条目没有地址")
+            return
+        link = map_url(job, self.config.get("maps", {}).get("provider", "amap"))
+        if not link:
+            self.notify("当前需求没有地址")
+            return
+        self._open_link(link, "地图")
+
+    def _open_link(self, url: str, label: str) -> None:
+        if not url:
+            self.notify(f"{label}没有可用链接")
+            return
+        if open_url(url):
+            self.notify(f"已打开{label}：{url}", timeout=4)
+            self._set_status(f"已打开{label}：{url}")
+        else:
+            self.notify(f"无法打开{label}，链接：{url}", severity="warning", timeout=8)
+            self._set_status(f"无法打开{label}：{url}")
+
+    def action_show_photo(self) -> None:
+        teacher = self._current_teacher()
+        if not teacher:
+            self.notify("当前视图没有教师照片")
+            return
+        url = teacher.get("photo_url")
+        if not url:
+            self.notify("该教师未提供照片")
+            return
+        self._set_status(f"正在获取照片：{teacher.get('name') or teacher['ext_id']}")
+        self._photo_worker(url, teacher["ext_id"])
+
+    @work(thread=True, group="photo", exclusive=True)
+    def _photo_worker(self, url: str, ext_id: str) -> None:
         try:
-            sys.stdout.reconfigure(encoding="utf-8")
-            sys.stderr.reconfigure(encoding="utf-8")
-        except Exception:
-            pass
-    app = TutorWatcherApp(config_path=config_path)
-    app.run()
+            database = self.config.get("storage", {}).get("database", "data/zjjjzx.db")
+            directory = self.config.get("storage", {}).get("images", "data/images")
+            with Store(database) as store:
+                item = cache_image(store, url, directory)
+            path = str(item["path"])
+            graphical = bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+            opened = open_path(path) if graphical else False
+            self.call_from_thread(self._photo_done, ext_id, path, opened)
+        except Exception as error:
+            self.call_from_thread(self._photo_failed, str(error))
+
+    def _photo_done(self, ext_id: str, path: str, opened: bool) -> None:
+        self._photo_paths[ext_id] = path
+        current = self._current_teacher()
+        if current and current.get("ext_id") == ext_id:
+            if self._active_pane() == "tab-matches":
+                match = self._teacher_matches.get(ext_id)
+                self.query_one("#match-teacher-detail", Static).update(
+                    self._teacher_text(current, match)
+                )
+            else:
+                self._render_teacher_detail(current)
+        if opened:
+            self._set_status(f"已打开照片：{path}")
+            self.notify(f"已打开照片：{path}", timeout=5)
+        else:
+            self._set_status(f"照片已缓存：{path}")
+            self.notify(f"照片已缓存，本地路径见详情：{path}", timeout=8)
+
+    def _photo_failed(self, message: str) -> None:
+        self._set_status(f"照片获取失败：{message}")
+        self.notify(f"照片获取失败：{message}", severity="error", timeout=8)
+
+    def action_reload_data(self) -> None:
+        self.reload_data()
+        self.notify("数据已刷新", timeout=2)
+
+    def action_crawl(self) -> None:
+        if self._busy:
+            self.notify("抓取已在进行中，请稍候")
+            return
+        self._busy = True
+        self._set_status("开始后台抓取需求单与教师简历…")
+        self.notify("已启动后台抓取，界面可继续操作", timeout=4)
+        self._crawl_worker()
+
+    @work(thread=True, group="crawl", exclusive=True)
+    def _crawl_worker(self) -> None:
+        try:
+            database = self.config.get("storage", {}).get("database", "data/zjjjzx.db")
+            with Store(database) as store:
+                stats = crawl_all(self.config, store, progress=self._crawl_progress)
+            snapshot = self._fetch_snapshot()
+            self.call_from_thread(self._crawl_finished, stats.to_dict(), snapshot)
+        except Exception as error:
+            self.call_from_thread(self._crawl_failed, str(error))
+
+    def _crawl_progress(self, phase: str, info: dict[str, Any]) -> None:
+        if phase != "fetch":
+            return
+        target = "教师简历" if info.get("target") == "teachers" else "需求单"
+        page = info.get("page")
+        message = f"抓取{target}…" + (f"第 {page} 页" if page else "")
+        self.call_from_thread(self._set_status, message)
+
+    def _crawl_finished(self, stats: dict[str, Any], snapshot: dict[str, Any]) -> None:
+        self._busy = False
+        self._apply_snapshot(snapshot)
+        errors = stats.get("errors") or []
+        message = (
+            f"抓取完成：需求新增 {stats.get('new_jobs', 0)}、更新 {stats.get('updated_jobs', 0)}；"
+            f"教师新增 {stats.get('new_teachers', 0)}、更新 {stats.get('updated_teachers', 0)}"
+        )
+        if errors:
+            message += f"；错误 {len(errors)} 条"
+        self.notify(message, timeout=8)
+        self._set_status(message)
+
+    def _crawl_failed(self, message: str) -> None:
+        self._busy = False
+        self.notify(f"抓取失败：{message}", severity="error", timeout=10)
+        self._set_status(f"抓取失败：{message}")
 
 
-if __name__ == "__main__":
-    run_tui()
+def run_tui(config: dict[str, Any]) -> None:
+    """启动终端界面。无 TTY 时给出提示并返回。"""
+    forced = os.environ.get("ZJJJZX_TUI_FORCE") == "1"
+    if not forced and not (sys.stdin.isatty() and sys.stdout.isatty()):
+        print(
+            "TUI 需要交互式终端。请在真实终端中运行 zjjjzx tui；"
+            "自动化环境可设置 ZJJJZX_TUI_FORCE=1 强制尝试。",
+            file=sys.stderr,
+        )
+        return
+    ZjjjzxApp(config).run()

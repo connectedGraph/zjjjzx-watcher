@@ -1,0 +1,5 @@
+rich>=13.7
+beautifulsoup4>=4.12
+lxml>=5.0
+pillow>=10.0
+textual>=0.80

@@ -1,60 +1,86 @@
 {
   "source": {
-    "url": "https://zjjjzx.com/?city=%E5%AE%81%E6%B3%A2%E5%B8%82",
-    "city": "宁波市",
+    "base_url": "https://www.zjjjzx.com",
+    "job_path": "/",
+    "teacher_path": "/teacher/",
+    "city": "",
+    "teacher_max_pages": null,
     "timeout_seconds": 20,
-    "interval_minutes": 30
+    "delay_seconds": 0.8
   },
   "profile": {
+    "role": "teacher",
+    "gender": "男",
+    "subjects": ["数学", "英语", "作业辅导"],
+    "grades": [1, 2, 3, 4, 5, 6, 7, 8, 9],
+    "cities": ["宁波市"],
     "areas": ["鄞州区", "海曙区"],
-    "subjects": ["数学", "英语", "物理", "陪读", "作业辅导"],
-    "grades": [],
-    "min_price": null,
-    "max_price": null,
-    "max_distance_meters": 10000,
-    "allow_online": false,
-    "user_gender": "男",
-    "conditions": "我是理科背景家教老师，只接受小学到初中的数学和物理家教，或者全科作业辅导陪读。地点要求驾车距离不超过10公里。不接受高中竞赛辅导，不接受纯文科或艺术类辅导。请严格核查年级、科目、授课方式、性别要求与地址范围。"
-  },
-  "rules": {
-    "user_gender": "男",
-    "min_grade": 1,
-    "max_grade": 10,
-    "allowed_subjects": ["数学", "英语", "作业辅导", "陪读", "陪写作业", "奥数", "全科", "理科"],
-    "forbidden_subjects": [
-      "语文", "物理", "化学", "生物", "科学", "社会",
-      "历史", "地理", "政治", "体育", "羽毛球", "游泳",
-      "画画", "美术", "书法", "钢琴", "乐器", "编程", "托管班"
-    ],
-    "exclude_keywords": [
-      "专职在校老师", "在校老师", "在职老师", "师范类", "师范专业",
-      "机构老师", "专四", "专八", "雅思", "托福", "初中竞赛", "高中奥赛", "考研"
-    ],
+    "modes": ["线下", "线上"],
+    "min_hourly": 60,
+    "max_hourly": null,
+    "max_distance_km": 10,
+    "origin": "宁波站",
+    "accept_fulltime": false,
+    "accept_institution": false,
+    "accept_non_zhejiang": false,
+    "exclude_keywords": ["专职在校老师", "在职老师", "雅思", "托福"],
     "special_grade_rules": {
       "英语": { "exclude_grades": [9, 12] }
     },
-    "allow_online": false,
-    "max_distance_meters": 10000
+    "conditions": "理科背景，只接受小学到初中的数学、英语与作业辅导，驾车距离不超过 10 公里。"
   },
-  "llm": {
-    "url": "",
-    "model": "deepseek-v4-flash",
-    "api_key_env": "DEEPSEEK_API_KEY",
-    "timeout_seconds": 45
+  "parent": {
+    "city": "宁波市",
+    "subjects": ["数学"],
+    "grade": 8,
+    "modes": ["线下"],
+    "min_education": "本科",
+    "preferred_schools": ["浙江大学", "宁波大学"],
+    "conditions": "初二数学，希望老师有中考提分经验，每周两次。"
+  },
+  "matching": {
+    "weights": {
+      "subject": 25,
+      "grade": 20,
+      "location": 20,
+      "price": 15,
+      "mode": 10,
+      "freshness": 10
+    },
+    "min_score": 0,
+    "llm": false
   },
   "maps": {
+    "provider": "baidu",
     "api_key_env": "BAIDU_MAP_AK",
     "city": "宁波市",
-    "origin": "宁波站（海曙区南站南路）",
+    "origin": "宁波站",
     "timeout_seconds": 10
+  },
+  "llm": {
+    "enabled": false,
+    "base_url": "http://127.0.0.1:8787/v1",
+    "model": "workbuddy/glm-5.3-flash",
+    "api_key_env": "LLM_API_KEY",
+    "timeout_seconds": 45,
+    "concurrency": 4
   },
   "schedule": {
     "start": "09:00",
     "end": "21:00",
-    "interval_hours": 2
+    "interval_minutes": 30
   },
   "storage": {
-    "database": "data/watcher.db",
-    "report": "data/report.html"
+    "database": "data/zjjjzx.db",
+    "report": "data/report.html",
+    "images": "data/images"
+  },
+  "server": {
+    "host": "127.0.0.1",
+    "port": 7710
+  },
+  "notify": {
+    "desktop": true,
+    "min_score": 60
   }
 }

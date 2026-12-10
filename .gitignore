@@ -1,41 +1,9 @@
-# Environment secrets
-.env
-.env.*
-!.env.example
-
-# Local private config
-config.json
-!config.example.json
-
-# Local storage and data
-data/
-*.db
-*.sqlite
-*.sqlite3
-data/*.html
-
-# Python bytecode & cache
+.venv
 __pycache__/
-*.py[cod]
-*$py.class
-
-# Distribution / packaging
-build/
-dist/
+*.pyc
 *.egg-info/
-*.egg
-
-# Testing & linters
+config.json
+.env
+data/
 .pytest_cache/
-.coverage
-htmlcov/
-.mypy_cache/
 .ruff_cache/
-
-# IDE & OS
-.vscode/
-.idea/
-*.swp
-*.swo
-.DS_Store
-Thumbs.db

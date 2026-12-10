@@ -1,122 +1,106 @@
-import tempfile
-import unittest
+from __future__ import annotations
+
+import json
 from pathlib import Path
 
-from zjjjzx.config import evaluation_scope, load_config, make_profile, validate_config
-from zjjjzx.core.parser import Listing
-from zjjjzx.core.store import Store
+from zjjjzx.cli import main
+from zjjjzx.parser import parse_jobs
+from zjjjzx.store import Store
+
+FIXTURES = Path(__file__).parent / "fixtures"
 
 
-class ConfigTests(unittest.TestCase):
-    def test_load_and_profile(self):
-        config = load_config()
-        self.assertIn("source", config)
-        profile = make_profile(config)
-        self.assertIsInstance(profile.areas, tuple)
-        self.assertIsInstance(profile.subjects, tuple)
-        scope = evaluation_scope(config)
-        self.assertEqual(len(scope), 64)  # SHA-256 hex string
-
-    def test_validate_config(self):
-        issues = validate_config({})
-        self.assertTrue(any("source.url" in issue for issue in issues))
-
-
-class StoreHelperTests(unittest.TestCase):
-    def test_extended_store_queries(self):
-        with tempfile.TemporaryDirectory() as temp_dir:
-            db_path = str(Path(temp_dir) / "test.db")
-            store = Store(db_path)
-            try:
-                listing = Listing(
-                    external_id="cand_1",
-                    site_job_id="101",
-                    title="高一数学辅导",
-                    grade="高一",
-                    subject="数学",
-                    price_text="120元/小时",
-                    price_value=120,
-                    address="鄞州区测试小区",
-                    teaching_mode="上门",
-                    gender="男",
-                    teaching_time="周六上午",
-                    requirements="经验丰富",
-                    publish_date="2026-09-01",
-                    detail_url="https://zjjjzx.com/teacher/",
-                    raw_text="原文内容",
-                )
-                store.upsert(listing)
-                store.save_evaluation("cand_1", {
-                    "hard_pass": True,
-                    "llm_pass": True,
-                    "llm_reason": "符合全部条件",
-                    "score": 55.0,
-                    "extracted": {"hourly_rate_min": 120, "hourly_rate_max": 120},
-                })
-                store.save_map_cache("鄞州区测试小区", 29.8, 121.5, 4500)
-
-                candidates = store.get_candidates()
-                self.assertEqual(len(candidates), 1)
-                self.assertEqual(candidates[0]["external_id"], "cand_1")
-                self.assertEqual(candidates[0]["score"], 55.0)
-                self.assertEqual(candidates[0]["distance_meters"], 4500)
-
-                store.mark_notified("cand_1", True)
-                cand_after = store.get_candidates()
-                self.assertTrue(cand_after[0]["notified"])
-
-                stats = store.get_stats()
-                self.assertEqual(stats["total_listings"], 1)
-                self.assertEqual(stats["candidates"], 1)
-            finally:
-                store.close()
+def make_config(tmp_path: Path) -> Path:
+    config = {
+        "source": {"base_url": "https://www.zjjjzx.com"},
+        "profile": {
+            "subjects": ["英语", "数学"],
+            "grades": [1, 2, 3, 4, 5],
+            "cities": ["宁波市"],
+            "modes": ["线下"],
+        },
+        "parent": {"city": "宁波市", "subjects": ["英语"], "modes": ["线下"]},
+        "storage": {
+            "database": "data/test.db",
+            "report": "data/report.html",
+            "images": "data/images",
+        },
+        "maps": {"api_key_env": "ZJJJZX_NO_SUCH_KEY"},
+        "llm": {"enabled": False},
+    }
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps(config), encoding="utf-8")
+    database = tmp_path / "data" / "test.db"
+    with Store(database) as store:
+        document = (FIXTURES / "jobs.html").read_text(encoding="utf-8")
+        for job in parse_jobs(document, "https://www.zjjjzx.com/"):
+            store.upsert_job(job)
+    return path
 
 
-class EmbeddingMatcherTests(unittest.TestCase):
-    def test_embedding_matcher_logic(self):
-        from zjjjzx.core.embedding_client import EmbeddingMatcher
-        matcher = EmbeddingMatcher(threshold=0.05)
-        good_listing = Listing(
-            external_id="emb_1",
-            site_job_id="201",
-            title="初二数学辅导",
-            grade="初二",
-            subject="数学",
-            price_text="100元/时",
-            price_value=100,
-            address="鄞州区测试小区",
-            teaching_mode="上门",
-            gender="不限",
-            teaching_time="周日上午",
-            requirements="认真负责",
-            publish_date="2026-09-01",
-            detail_url="https://zjjjzx.com/teacher/",
-            raw_text="初二数学辅导",
+def test_list_json(tmp_path, capsys):
+    config = make_config(tmp_path)
+    assert main(["--config", str(config), "list", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert {item["ext_id"] for item in payload} == {"d8552", "d8536"}
+
+
+def test_show_json(tmp_path, capsys):
+    config = make_config(tmp_path)
+    assert main(["--config", str(config), "show", "d8552", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["city"] == "宁波市"
+
+
+def test_stats(tmp_path, capsys):
+    config = make_config(tmp_path)
+    assert main(["--config", str(config), "stats", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["jobs"] == 2
+
+
+def test_match_json(tmp_path, capsys):
+    config = make_config(tmp_path)
+    assert main(["--config", str(config), "match", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload and payload[0]["score"] > 0
+    assert "breakdown" in payload[0]
+
+
+def test_report(tmp_path):
+    config = make_config(tmp_path)
+    assert main(["--config", str(config), "report"]) == 0
+    report = tmp_path / "data" / "report.html"
+    assert report.is_file()
+    assert "浙江家教网工具" in report.read_text(encoding="utf-8")
+
+
+def test_missing_config(tmp_path):
+    assert main(["--config", str(tmp_path / "missing.json"), "list"]) == 2
+
+
+def test_rejected_lists_failed_city(tmp_path, capsys):
+    config = make_config(tmp_path)
+    # 追加一条杭州市需求，当前档案只接受宁波市
+    from zjjjzx.models import Job
+
+    with Store(tmp_path / "data" / "test.db") as store:
+        store.upsert_job(
+            Job(
+                ext_id="hz1",
+                title="5年级 - 英语",
+                grade="5年级",
+                grade_rank=5,
+                subject="英语",
+                subjects=["英语"],
+                city="杭州市",
+                address="西湖区文三路",
+                teaching_mode="线下",
+                content_hash="hz1",
+            )
         )
-        res = matcher.evaluate_listing("要求男老师初中数学家教", good_listing)
-        self.assertTrue(res["pass"])
-        self.assertGreaterEqual(res["score"], 0.05)
-
-        bad_listing = Listing(
-            external_id="emb_2",
-            site_job_id="202",
-            title="高中物理化学竞赛",
-            grade="高三",
-            subject="物理",
-            price_text="200元/时",
-            price_value=200,
-            address="鄞州区测试小区",
-            teaching_mode="上门",
-            gender="女",
-            teaching_time="周日下午",
-            requirements="限女教师",
-            publish_date="2026-09-01",
-            detail_url="https://zjjjzx.com/teacher/",
-            raw_text="高中物理化学竞赛",
-        )
-        res_bad = matcher.evaluate_listing("只要小学初中数学", bad_listing)
-        self.assertFalse(res_bad["pass"])
-
-
-if __name__ == "__main__":
-    unittest.main()
+    assert main(["--config", str(config), "match", "--json"]) == 0
+    capsys.readouterr()
+    assert main(["--config", str(config), "rejected", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert any(item["id"] == "hz1" and "城市" in item["reason"] for item in payload)

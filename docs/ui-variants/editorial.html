@@ -1,0 +1,2235 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="浙江家教信息网本地数据台账：需求单、教师档案与匹配评估。">
+<title>家教信息台账 · Editorial Ledger</title>
+<script>
+(function () {
+  try {
+    var theme = localStorage.getItem('zjjjzx-theme');
+    if (theme !== 'dark' && theme !== 'light') {
+      theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    document.documentElement.dataset.theme = theme;
+  } catch (error) {
+    document.documentElement.dataset.theme = 'light';
+  }
+})();
+</script>
+<style>
+/* Editorial Ledger：暖纸、墨色、朱红；衬线标题，无衬线正文，发丝线栅格。 */
+:root {
+  --paper: #f6f2ea;
+  --paper-2: #efe8db;
+  --paper-3: #e6ddcd;
+  --ink: #141414;
+  --ink-2: #3f3a33;
+  --muted: #6b6257;
+  --faint: #8c8274;
+  --rule: rgba(20, 20, 20, .16);
+  --rule-2: rgba(20, 20, 20, .34);
+  --rule-3: rgba(20, 20, 20, .62);
+  --accent: #a8341f;
+  --accent-soft: rgba(168, 52, 31, .08);
+  --accent-ink: #fff8ef;
+  --serif: "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "STSong", Georgia, "Times New Roman", serif;
+  --sans: -apple-system, "SF Pro Text", "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --paper: #141210;
+  --paper-2: #1c1916;
+  --paper-3: #26211b;
+  --ink: #ede6d8;
+  --ink-2: #cec4b3;
+  --muted: #a29886;
+  --faint: #857b6b;
+  --rule: rgba(237, 230, 216, .15);
+  --rule-2: rgba(237, 230, 216, .32);
+  --rule-3: rgba(237, 230, 216, .6);
+  --accent: #e0664a;
+  --accent-soft: rgba(224, 102, 74, .12);
+  --accent-ink: #1a0f0a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--paper);
+  color: var(--ink);
+  font: 14px/1.62 var(--sans);
+  text-rendering: optimizeLegibility;
+}
+[hidden] { display: none !important; }
+body.is-locked { overflow: hidden; }
+::selection { background: var(--accent); color: var(--accent-ink); }
+a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { color: var(--accent); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+h1, h2, h3, p, dl, dd, dt, figure { margin: 0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.skip-link {
+  position: absolute; left: -9999px; top: 0; z-index: 200;
+  padding: 10px 16px; background: var(--ink); color: var(--paper);
+}
+.skip-link:focus { left: 12px; top: 12px; }
+
+/* ---------- 页眉 ---------- */
+.sheet { max-width: 1680px; margin: 0 auto; padding: 0 34px; }
+.masthead { padding-top: 26px; border-bottom: 2px solid var(--ink); }
+.mast-grid { display: flex; align-items: flex-end; justify-content: space-between; gap: 36px; }
+.kicker {
+  font-size: 10px; font-weight: 600; letter-spacing: .18em;
+  text-transform: uppercase; color: var(--muted);
+}
+.kicker.accent { color: var(--accent); }
+.sep { color: var(--faint); padding: 0 4px; }
+.mast-brand h1 {
+  margin: 8px 0 4px;
+  font-family: var(--serif);
+  font-size: clamp(44px, 5.4vw, 76px);
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: .08em;
+}
+.mast-sub {
+  font-size: 10.5px; letter-spacing: .26em; text-transform: uppercase;
+  color: var(--muted);
+}
+.mast-sub .sep { padding: 0 6px; }
+.mast-aside { display: flex; align-items: flex-end; gap: 32px; padding-bottom: 8px; flex: none; }
+.issue { text-align: right; line-height: 1.35; }
+.issue strong { display: block; font-family: var(--serif); font-size: 22px; font-weight: 600; letter-spacing: .04em; }
+.issue span:last-child { display: block; font-size: 11px; color: var(--muted); letter-spacing: .08em; }
+.mast-tools { display: flex; align-items: center; gap: 14px; }
+.text-btn {
+  border: 0; background: none; padding: 2px 0; border-radius: 0;
+  font-size: 11.5px; letter-spacing: .06em; color: var(--ink-2);
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px;
+}
+.text-btn:hover { color: var(--accent); }
+.theme-btn { display: inline-flex; align-items: baseline; gap: 5px; }
+.theme-btn [data-theme-label] { font-family: var(--serif); font-size: 15px; }
+.theme-btn .theme-word { font-size: 10px; letter-spacing: .14em; color: var(--faint); }
+.mast-stats {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 24px; border-top: 1px solid var(--rule-2);
+}
+.stat { display: flex; gap: 12px; padding: 14px 20px 16px 0; min-width: 0; }
+.stat + .stat { border-left: 1px solid var(--rule); padding-left: 20px; }
+.stat-idx { font-family: var(--mono); font-size: 9.5px; color: var(--accent); padding-top: 6px; }
+.stat-body { min-width: 0; }
+.stat-body strong {
+  display: block;
+  font-family: var(--serif);
+  font-size: clamp(32px, 3.4vw, 46px);
+  font-weight: 600; line-height: 1;
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: .01em;
+}
+.stat-label {
+  display: block; margin-top: 6px;
+  font-size: 10.5px; letter-spacing: .12em; color: var(--muted);
+}
+.stat-label em { font-style: normal; color: var(--faint); letter-spacing: .14em; margin-left: 4px; font-size: 9px; }
+.mast-foot {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 20px;
+  padding: 9px 0 10px; border-top: 1px solid var(--rule);
+  font-size: 10.5px; color: var(--faint);
+}
+.health { display: inline-flex; align-items: center; gap: 7px; letter-spacing: .06em; color: var(--muted); }
+.health::before { content: ""; width: 5px; height: 5px; background: var(--faint); }
+.health.is-ok::before { background: var(--accent); }
+.health.is-bad { color: var(--accent); }
+.health.is-bad::before { background: var(--accent); }
+
+/* ---------- 视图索引条 ---------- */
+.indexbar {
+  position: sticky; top: 0; z-index: 30;
+  display: flex; align-items: stretch; justify-content: space-between;
+  background: var(--paper); border-bottom: 1px solid var(--ink);
+}
+.tabs { display: flex; align-items: stretch; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab {
+  display: inline-flex; align-items: baseline; gap: 9px;
+  padding: 15px 26px 13px 0; margin-right: 26px;
+  border: 0; border-bottom: 2px solid transparent;
+  background: none; color: var(--muted); white-space: nowrap;
+  transition: color .15s, border-color .15s;
+}
+.tab + .tab { padding-left: 0; }
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.tab-idx { font-family: var(--mono); font-size: 9.5px; color: var(--faint); letter-spacing: .1em; }
+.tab[aria-selected="true"] .tab-idx { color: var(--accent); }
+.tab-name { font-family: var(--serif); font-size: 19px; font-weight: 600; letter-spacing: .04em; }
+.tab-en { font-style: normal; font-size: 9px; letter-spacing: .16em; color: var(--faint); }
+.tab-count {
+  font-family: var(--mono); font-size: 10px; font-weight: 400;
+  color: var(--muted); padding-left: 2px;
+}
+.indexbar-actions { display: flex; align-items: center; gap: 14px; padding-left: 16px; }
+.open-filters { display: none; }
+
+/* ---------- 工作区 ---------- */
+.workspace {
+  display: grid; grid-template-columns: 236px minmax(0, 1fr);
+  align-items: start;
+}
+.rail {
+  position: sticky; top: 58px;
+  max-height: calc(100vh - 78px); overflow-y: auto;
+  padding: 24px 22px 28px 0;
+  border-right: 1px solid var(--rule-2);
+  scrollbar-width: thin;
+}
+.rail-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+.rail .rail-close { display: none; }
+.rail-group { border-top: 1px solid var(--rule); padding-top: 16px; }
+.field { margin-bottom: 15px; }
+.field[hidden] { display: none !important; }
+.field > label {
+  display: flex; align-items: baseline; gap: 7px;
+  margin-bottom: 5px;
+  font-size: 10px; letter-spacing: .13em; text-transform: uppercase;
+  color: var(--muted);
+}
+.idx { font-family: var(--mono); font-size: 9px; color: var(--accent); letter-spacing: .06em; font-style: normal; }
+.field > label em { margin-left: auto; font-style: normal; font-size: 8.5px; letter-spacing: .16em; color: var(--faint); }
+.select-wrap { position: relative; }
+.select-wrap::after {
+  content: ""; position: absolute; right: 3px; top: 50%;
+  width: 6px; height: 6px; pointer-events: none;
+  border-right: 1px solid var(--ink-2); border-bottom: 1px solid var(--ink-2);
+  transform: translateY(-72%) rotate(45deg);
+}
+.field select, .field input[type="number"], .field input[type="search"] {
+  width: 100%; min-height: 32px; padding: 6px 20px 6px 0;
+  border: 0; border-bottom: 1px solid var(--rule-2); border-radius: 0;
+  background: transparent; color: var(--ink); outline: none;
+  font-size: 13px;
+}
+.field select { appearance: none; -webkit-appearance: none; padding-right: 18px; }
+.field select:focus, .field input:focus { border-bottom-color: var(--accent); box-shadow: 0 2px 0 -1px var(--accent); }
+.field input::placeholder { color: var(--faint); }
+.search-wrap { position: relative; }
+.search-wrap kbd {
+  position: absolute; right: 0; bottom: 8px;
+  min-width: 16px; padding: 0 4px;
+  border: 1px solid var(--rule-2); border-radius: 0;
+  font-family: var(--mono); font-size: 9px; line-height: 15px; text-align: center;
+  color: var(--faint); pointer-events: none;
+}
+.stamps { display: flex; flex-wrap: wrap; gap: 4px; }
+.stamp {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 7px; min-height: 23px;
+  border: 1px solid var(--rule-2); border-radius: 0;
+  background: transparent; color: var(--muted);
+  font-size: 10.5px; letter-spacing: .03em; line-height: 1.2;
+  white-space: nowrap;
+}
+button.stamp:hover { border-color: var(--ink-2); color: var(--ink); }
+.stamp.is-active, .stamp[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.stamp--ink { border-color: var(--rule-3); color: var(--ink); }
+.stamp--accent { border-color: var(--accent); color: var(--accent); }
+.rail-reset { margin-top: 6px; }
+.rail-note {
+  margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--rule);
+  font-size: 10.5px; line-height: 1.55; color: var(--faint);
+}
+.rail-foot { margin-top: 26px; padding-top: 12px; border-top: 1px solid var(--rule-2); }
+.rail-foot p { margin-top: 5px; font-size: 10.5px; line-height: 1.55; color: var(--faint); }
+.rail-foot .mono { color: var(--muted); word-break: break-all; }
+
+/* ---------- 主区页头 ---------- */
+.main { min-width: 0; padding: 24px 0 0 34px; }
+.result-head {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 24px;
+  padding-bottom: 14px; border-bottom: 2px solid var(--ink);
+}
+.result-head h2 {
+  margin-top: 4px;
+  font-family: var(--serif); font-size: clamp(28px, 2.6vw, 38px);
+  font-weight: 600; line-height: 1.1; letter-spacing: .05em;
+}
+.result-side { text-align: right; flex: none; max-width: 54%; }
+#result-meta { font-size: 11px; color: var(--muted); letter-spacing: .04em; }
+#result-meta b { font-family: var(--serif); font-size: 17px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.filter-summary { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px 12px; margin-top: 7px; }
+.fs { font-size: 10.5px; color: var(--ink-2); }
+.fs i { font-style: normal; color: var(--faint); margin-right: 4px; letter-spacing: .08em; }
+.fs--muted { color: var(--faint); }
+.view { min-height: 320px; padding-top: 20px; }
+
+/* ---------- 需求单台账 ---------- */
+.job-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px; background: var(--rule-2); border: 1px solid var(--rule-2);
+}
+.record {
+  position: relative; display: flex; flex-direction: column; gap: 7px;
+  min-width: 0; padding: 16px 18px 13px;
+  background: var(--paper);
+  transition: background .15s;
+  cursor: pointer;
+}
+.record:hover { background: var(--paper-2); }
+.record:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.record-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.record-no { font-family: var(--mono); font-size: 9.5px; letter-spacing: .1em; color: var(--faint); padding-top: 3px; }
+.record-flags { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
+.record-score { flex: none; text-align: right; line-height: .9; }
+.record-score strong {
+  display: block; font-family: var(--serif); font-size: 30px; font-weight: 600;
+  font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.01em;
+}
+.record-score span { display: block; margin-top: 4px; font-size: 8px; letter-spacing: .18em; color: var(--accent); }
+.score-empty { flex: none; align-self: flex-start; border: 1px solid var(--rule-2); padding: 2px 5px; font-size: 9.5px; color: var(--faint); white-space: nowrap; }
+.record-title {
+  font-family: var(--serif); font-size: 20px; font-weight: 600; line-height: 1.32;
+  letter-spacing: .02em; overflow-wrap: anywhere;
+}
+.record:hover .record-title { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.record-id { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 10.5px; color: var(--muted); }
+.record-id .mono { color: var(--faint); }
+.record-price {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px;
+  font-family: var(--serif); font-size: 17px; letter-spacing: .01em; color: var(--ink);
+}
+.record-price .price-note { font-family: var(--sans); font-size: 10.5px; color: var(--muted); }
+.record-addr {
+  font-size: 11.5px; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.record-clamp {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  font-size: 12px; line-height: 1.62; color: var(--ink-2);
+}
+.record-subjects { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 1px; }
+.record-foot {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  margin-top: auto; padding-top: 9px; border-top: 1px solid var(--rule);
+  font-size: 10px; color: var(--faint);
+}
+.record-foot .foot-arrow { color: var(--accent); letter-spacing: .02em; white-space: nowrap; }
+.score-rule { display: block; height: 2px; background: var(--rule); }
+.score-rule i { display: block; height: 2px; background: var(--accent); }
+@media (min-width: 1280px) {
+  .job-grid .record:first-child { grid-column: span 2; padding: 20px 22px 16px; }
+  .job-grid .record:first-child .record-title { font-size: 28px; }
+  .job-grid .record:first-child .record-clamp { -webkit-line-clamp: 3; }
+}
+
+/* ---------- 教师照片墙 ---------- */
+.teacher-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 1px; background: var(--rule-2); border: 1px solid var(--rule-2);
+}
+.teacher-record { display: flex; flex-direction: column; min-width: 0; background: var(--paper); cursor: pointer; transition: background .15s; }
+.teacher-record:hover { background: var(--paper-2); }
+.teacher-record:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.teacher-photo {
+  position: relative; aspect-ratio: 3 / 4; overflow: hidden;
+  background: var(--paper-3); border-bottom: 1px solid var(--rule-2);
+}
+.teacher-photo img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; object-position: center 24%;
+  filter: grayscale(1) contrast(1.04);
+  transition: filter .3s ease, opacity .2s ease;
+}
+.teacher-record:hover .teacher-photo img { filter: grayscale(.15) contrast(1.02); }
+:root[data-theme="dark"] .teacher-photo img { filter: grayscale(1) contrast(1.02) brightness(.86); }
+:root[data-theme="dark"] .teacher-record:hover .teacher-photo img { filter: grayscale(.2) contrast(1.02) brightness(.95); }
+.teacher-photo img.photo-error { opacity: 0; }
+.photo-initial {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  font-family: var(--serif); font-size: 34px; color: var(--muted); opacity: .55;
+}
+.photo-stamp { position: absolute; top: 7px; left: 7px; background: var(--paper); }
+.photo-score {
+  position: absolute; top: 0; right: 0;
+  padding: 2px 6px;
+  background: var(--paper); border-left: 1px solid var(--rule-2); border-bottom: 1px solid var(--rule-2);
+  font-family: var(--serif); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.teacher-body { display: flex; flex-direction: column; gap: 4px; padding: 10px 11px 12px; min-width: 0; }
+.teacher-name-row { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.teacher-name-row h3 {
+  font-family: var(--serif); font-size: 16px; font-weight: 600; letter-spacing: .03em;
+  overflow-wrap: anywhere;
+}
+.teacher-name-row .record-no { padding-top: 0; font-size: 8.5px; }
+.teacher-degree {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  font-size: 10.5px; line-height: 1.5; color: var(--muted);
+}
+.teacher-subjects { display: flex; flex-wrap: wrap; gap: 3px; margin: 2px 0; }
+.teacher-subjects .stamp { padding: 1px 5px; min-height: 18px; font-size: 9.5px; }
+.teacher-meta { font-size: 10px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.more-row { display: flex; justify-content: center; padding: 24px 0 4px; }
+.load-more { font-size: 12px; letter-spacing: .06em; }
+.load-more span { color: var(--faint); font-size: 10px; margin-left: 6px; }
+
+/* ---------- 匹配评估 ---------- */
+.match-toolbar {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap;
+  padding-bottom: 14px; border-bottom: 2px solid var(--ink);
+}
+.role-switch { display: flex; align-items: baseline; gap: 28px; flex-wrap: wrap; }
+.role-btn {
+  display: inline-flex; align-items: baseline; gap: 7px;
+  border: 0; border-bottom: 2px solid transparent; background: none;
+  padding: 0 0 5px; color: var(--muted);
+  font-family: var(--serif); font-size: 19px; font-weight: 600; letter-spacing: .03em;
+}
+.role-btn:hover { color: var(--ink); }
+.role-btn.is-active { color: var(--ink); border-bottom-color: var(--accent); }
+.role-btn .idx { font-size: 9px; }
+.role-btn .role-count { font-family: var(--mono); font-size: 10px; font-weight: 400; color: var(--faint); }
+.threshold { display: flex; align-items: center; gap: 10px; font-size: 10.5px; color: var(--muted); letter-spacing: .06em; }
+.threshold input[type="range"] { width: 158px; accent-color: var(--accent); cursor: pointer; height: 18px; background: transparent; -webkit-appearance: none; appearance: none; }
+.threshold input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: var(--rule-2); }
+.threshold input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 10px; height: 10px; margin-top: -4px; border: 0; border-radius: 0; background: var(--accent); }
+.threshold input[type="range"]::-moz-range-track { height: 2px; background: var(--rule-2); }
+.threshold input[type="range"]::-moz-range-thumb { width: 10px; height: 10px; border: 0; border-radius: 0; background: var(--accent); }
+.threshold output { font-family: var(--serif); font-size: 18px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.match-list { border-bottom: 1px solid var(--rule-2); }
+.match-record {
+  display: grid; grid-template-columns: 50px 112px minmax(0, 1fr);
+  gap: 20px; padding: 20px 0 24px; border-top: 1px solid var(--rule);
+}
+.match-list .match-record:first-child { border-top: 0; }
+.match-index { display: flex; flex-direction: column; gap: 7px; }
+.match-role-mark { font-size: 8px; letter-spacing: .18em; color: var(--faint); }
+.match-score { line-height: .9; }
+.match-score strong {
+  display: block; font-family: var(--serif); font-size: 44px; font-weight: 600;
+  font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.02em;
+}
+.match-score > span { display: block; margin-top: 6px; font-size: 8px; letter-spacing: .2em; color: var(--accent); }
+.match-score .score-rule { margin-top: 8px; width: 78px; }
+.match-body { min-width: 0; }
+.match-kicker {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--faint);
+}
+.match-title {
+  margin: 5px 0 3px;
+  font-family: var(--serif); font-size: 23px; font-weight: 600; line-height: 1.3; letter-spacing: .02em;
+  overflow-wrap: anywhere;
+}
+.match-meta { font-size: 11.5px; color: var(--muted); }
+.match-reason { margin-top: 7px; font-size: 12px; line-height: 1.62; color: var(--ink-2); }
+.match-foot {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--rule);
+}
+.match-foot .mono { font-family: var(--mono); font-size: 9.5px; color: var(--faint); }
+
+/* ---------- 评分构成表 ---------- */
+.bd-wrap { margin-top: 12px; border-top: 1px solid var(--rule-2); overflow-x: auto; }
+table.bd { width: 100%; min-width: 430px; border-collapse: collapse; font-size: 11.5px; }
+.bd th {
+  padding: 6px 10px 6px 0; text-align: left;
+  font-size: 8.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--faint); border-bottom: 1px solid var(--rule);
+}
+.bd td { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--rule); vertical-align: top; color: var(--ink-2); }
+.bd tr:last-child td { border-bottom: 0; }
+.bd .num { font-family: var(--serif); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink); }
+.bd .note { color: var(--muted); line-height: 1.5; }
+.bd-name { display: block; margin-bottom: 5px; color: var(--ink); font-size: 11.5px; white-space: nowrap; }
+.bd-bar { display: block; width: 68px; height: 2px; background: var(--rule); }
+.bd-bar i { display: block; height: 2px; background: var(--accent); }
+
+/* ---------- 状态、骨架、提示 ---------- */
+.notice { max-width: 640px; padding: 44px 0 48px; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--rule-2); }
+.notice h3 { margin: 8px 0 8px; font-family: var(--serif); font-size: 27px; font-weight: 600; line-height: 1.25; letter-spacing: .03em; }
+.notice-body { max-width: 520px; font-size: 12.5px; line-height: 1.75; color: var(--muted); }
+.notice-body code { font-family: var(--mono); font-size: 11px; color: var(--ink); border-bottom: 1px solid var(--rule-2); }
+.notice-action { margin-top: 18px; }
+.notice--error { border-top-color: var(--accent); }
+.notice--error .kicker.accent { color: var(--accent); }
+.sk { display: block; background: var(--paper-3); animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { opacity: .5; } 50% { opacity: .9; } }
+.sk-card { cursor: default; }
+.sk-num { width: 28px; height: 8px; }
+.sk-title { width: 62%; height: 20px; }
+.sk-line { width: 88%; height: 10px; }
+.sk-line.short { width: 48%; }
+.sk-rule { width: 100%; height: 2px; margin-top: 8px; }
+.sk-photo { aspect-ratio: 3 / 4; width: 100%; }
+.teacher-record.sk-card { padding: 0; gap: 0; }
+.teacher-record.sk-card .sk-title, .teacher-record.sk-card .sk-line { margin: 9px 11px 0; }
+.teacher-record.sk-card .sk-line { margin-bottom: 12px; }
+.sk-match { grid-template-columns: 1fr; padding: 22px 0; }
+.sk-match .sk-line { margin-top: 8px; }
+.mono { font-family: var(--mono); }
+.muted-note { font-size: 12px; line-height: 1.7; color: var(--muted); }
+.muted-note code { font-family: var(--mono); font-size: 11px; color: var(--ink); border-bottom: 1px solid var(--rule-2); }
+.code { font-family: var(--mono); font-size: 11px; }
+
+/* ---------- 档案抽屉 ---------- */
+.scrim {
+  position: fixed; inset: 0; z-index: 50;
+  background: rgba(9, 8, 7, .55); opacity: 0; transition: opacity .2s ease;
+}
+.scrim.show { opacity: 1; }
+.drawer {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 60;
+  width: min(600px, 100vw);
+  display: flex; flex-direction: column;
+  background: var(--paper); border-left: 1px solid var(--rule-3);
+  transform: translateX(101%);
+  transition: transform .26s cubic-bezier(.2, .7, .2, 1);
+}
+.drawer.open { transform: translateX(0); }
+.drawer-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 18px;
+  padding: 22px 28px 17px; border-bottom: 2px solid var(--ink);
+  background: var(--paper);
+}
+.drawer-head h2 {
+  margin: 6px 0 4px;
+  font-family: var(--serif); font-size: 27px; font-weight: 600; line-height: 1.25; letter-spacing: .03em;
+  overflow-wrap: anywhere;
+}
+.drawer-sub { font-size: 10.5px; color: var(--muted); line-height: 1.6; }
+.drawer-sub .mono { color: var(--ink-2); }
+.square-btn {
+  flex: none; width: 32px; height: 32px;
+  display: inline-grid; place-items: center;
+  border: 1px solid var(--rule-2); border-radius: 0; background: transparent;
+  font-family: var(--sans); font-size: 18px; line-height: 1; color: var(--ink-2);
+}
+.square-btn:hover { border-color: var(--accent); color: var(--accent); }
+.drawer-body { flex: 1; overflow-y: auto; padding: 18px 28px 58px; scrollbar-width: thin; }
+.drawer-links { display: flex; flex-wrap: wrap; gap: 8px 22px; padding-bottom: 14px; border-bottom: 1px solid var(--rule-2); }
+.drawer-links .text-btn { font-size: 11.5px; }
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-top: 2px; }
+.fact { padding: 9px 12px 10px 0; border-bottom: 1px solid var(--rule); min-width: 0; }
+.fact:nth-child(odd) { padding-right: 16px; }
+.fact:nth-child(even) { padding-left: 16px; border-left: 1px solid var(--rule); }
+.fact dt { font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+.fact dd { margin-top: 3px; font-size: 12.5px; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
+.fact dd small { display: block; margin-top: 1px; font-size: 10.5px; color: var(--muted); }
+.drawer-stamps { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 14px; }
+.drawer-section { margin-top: 26px; padding-top: 12px; border-top: 1px solid var(--ink); }
+.drawer-section h3 {
+  display: flex; align-items: baseline; gap: 8px;
+  margin-bottom: 9px;
+  font-family: var(--serif); font-size: 18px; font-weight: 600; letter-spacing: .04em;
+}
+.prose { font-size: 12.5px; line-height: 1.85; color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.drawer-foot { margin-top: 26px; padding-top: 10px; border-top: 1px solid var(--rule); font-size: 9.5px; color: var(--faint); }
+.teacher-hero { display: flex; align-items: flex-start; gap: 18px; margin-top: 16px; }
+.teacher-hero-photo {
+  flex: none; width: 152px; aspect-ratio: 3 / 4; overflow: hidden;
+  background: var(--paper-3); border: 1px solid var(--rule-2);
+}
+.teacher-hero-photo img { width: 100%; height: 100%; object-fit: cover; object-position: center 22%; filter: grayscale(1) contrast(1.04); }
+:root[data-theme="dark"] .teacher-hero-photo img { filter: grayscale(1) brightness(.88); }
+.teacher-hero-copy { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.teacher-hero-copy .name {
+  font-family: var(--serif); font-size: 24px; font-weight: 600; letter-spacing: .04em;
+}
+.teacher-hero-copy .caption { font-size: 10px; color: var(--faint); letter-spacing: .08em; }
+.score-summary { display: flex; align-items: flex-start; gap: 20px; padding: 14px 0 16px; }
+.score-figure { flex: none; line-height: .9; }
+.score-figure strong {
+  display: block; font-family: var(--serif); font-size: 48px; font-weight: 600;
+  font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.02em;
+}
+.score-figure span { display: block; margin-top: 6px; font-size: 8px; letter-spacing: .2em; color: var(--accent); }
+.score-copy { min-width: 0; font-size: 12px; line-height: 1.65; color: var(--muted); }
+.score-copy .score-status { font-size: 12.5px; color: var(--ink); font-weight: 600; margin-bottom: 2px; }
+.llm-note { margin-top: 6px; font-size: 11.5px; color: var(--ink-2); }
+.decision-block { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--rule-2); }
+.decision-stamps { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.decision-stamp { min-height: 28px; padding: 4px 10px; font-size: 11px; }
+.decision-stamp.is-active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); box-shadow: none; }
+.decision-stamp:disabled { opacity: .5; cursor: wait; }
+
+/* ---------- 页脚与提示 ---------- */
+.colophon {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 18px; flex-wrap: wrap;
+  margin-top: 50px; padding: 12px 0 26px; border-top: 2px solid var(--ink);
+  font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint);
+}
+.toast {
+  position: fixed; left: 50%; bottom: 26px; z-index: 100;
+  max-width: calc(100vw - 36px);
+  padding: 9px 16px; border-radius: 0;
+  background: var(--ink); color: var(--paper);
+  font-size: 12px; letter-spacing: .02em;
+  transform: translate(-50%, 8px); opacity: 0; pointer-events: none;
+  transition: opacity .18s ease, transform .18s ease;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast.error { background: var(--accent); color: var(--accent-ink); }
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 1279px) {
+  .job-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .job-grid .record:first-child { grid-column: span 2; }
+  .workspace { grid-template-columns: 220px minmax(0, 1fr); }
+  .main { padding-left: 26px; }
+}
+@media (max-width: 900px) {
+  .sheet { padding: 0 20px; }
+  .masthead { padding-top: 20px; }
+  .mast-grid { flex-direction: column; align-items: flex-start; gap: 18px; }
+  .mast-brand h1 { font-size: clamp(38px, 9vw, 54px); }
+  .mast-aside { width: 100%; justify-content: space-between; padding-bottom: 0; }
+  .issue { text-align: left; }
+  .mast-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat { padding: 12px 12px 13px 0; }
+  .stat:nth-child(3) { border-left: 0; padding-left: 0; border-top: 1px solid var(--rule); }
+  .stat:nth-child(4) { border-top: 1px solid var(--rule); }
+  .workspace { display: block; }
+  .rail {
+    position: fixed; top: 0; left: 0; bottom: 0; z-index: 58;
+    width: min(340px, 88vw); max-height: none;
+    padding: 20px 20px 36px 22px;
+    background: var(--paper); border-right: 1px solid var(--rule-3);
+    transform: translateX(-102%); transition: transform .24s ease;
+    overflow-y: auto;
+  }
+  .rail.open { transform: translateX(0); }
+  .rail .rail-close { display: inline-grid; }
+  .open-filters { display: inline-flex; }
+  .main { padding: 20px 0 0; }
+  .result-head { flex-wrap: wrap; }
+  .result-side { text-align: left; max-width: 100%; }
+  .filter-summary { justify-content: flex-start; }
+  .job-grid .record:first-child { grid-column: span 2; }
+  .teacher-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .match-record { grid-template-columns: 44px 96px minmax(0, 1fr); gap: 14px; }
+  .match-score strong { font-size: 36px; }
+  .match-title { font-size: 20px; }
+}
+@media (max-width: 700px) {
+  .sheet { padding: 0 16px; }
+  .mast-brand h1 { letter-spacing: .05em; }
+  .mast-sub { letter-spacing: .16em; font-size: 9.5px; }
+  .mast-foot { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .tab { padding: 12px 12px 10px 0; margin-right: 12px; }
+  .tab-name { font-size: 17px; }
+  .tab-en { display: none; }
+  .indexbar-actions .text-btn { font-size: 10.5px; white-space: nowrap; }
+  .indexbar-actions { padding-left: 8px; }
+  .job-grid { grid-template-columns: 1fr; }
+  .job-grid .record:first-child { grid-column: auto; }
+  .record { padding: 15px 16px 12px; }
+  .job-grid .record:first-child .record-title { font-size: 21px; }
+  .result-head h2 { font-size: 28px; }
+  .match-toolbar { align-items: flex-start; }
+  .threshold { width: 100%; justify-content: space-between; }
+  .threshold input[type="range"] { flex: 1; width: auto; }
+  .match-record { grid-template-columns: 1fr; gap: 8px; padding: 18px 0 22px; }
+  .match-index { flex-direction: row; align-items: baseline; gap: 10px; }
+  .match-score { display: flex; align-items: baseline; gap: 10px; }
+  .match-score strong { font-size: 38px; }
+  .match-score > span { margin-top: 0; }
+  .match-score .score-rule { margin-top: 0; width: 100px; }
+  .match-title { font-size: 19px; }
+  table.bd { min-width: 360px; }
+  .drawer-head { padding: 18px 18px 14px; }
+  .drawer-head h2 { font-size: 22px; }
+  .drawer-body { padding: 16px 18px 48px; }
+  .facts { grid-template-columns: 1fr; }
+  .fact { padding-right: 0; }
+  .teacher-hero-photo { width: 112px; }
+  .colophon { margin-top: 34px; }
+}
+@media (max-width: 460px) {
+  .stat-body strong { font-size: 32px; }
+  .stat-label em { display: none; }
+  .teacher-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .toast { width: calc(100vw - 32px); text-align: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+  .sk { animation: none; opacity: .7; }
+}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#view">跳到主要内容</a>
+<div class="sheet">
+  <header class="masthead">
+    <div class="mast-grid">
+      <div class="mast-brand">
+        <p class="kicker">浙江家教信息网 <span class="sep">/</span> 本地视图 · LOCAL EDITION</p>
+        <h1>家教信息台账</h1>
+        <p class="mast-sub">The Tutoring Ledger <span class="sep">·</span> Ningbo, Zhejiang</p>
+      </div>
+      <div class="mast-aside">
+        <div class="issue">
+          <span class="kicker">Issue 期号</span>
+          <strong id="issue-no">试刊</strong>
+          <span id="issue-date">—</span>
+        </div>
+        <div class="mast-tools">
+          <button class="text-btn" id="refresh" type="button">刷新数据</button>
+          <button class="text-btn theme-btn" type="button" data-theme-toggle aria-label="切换到深色主题" aria-pressed="false">
+            <span data-theme-label>夜</span><span class="theme-word">主题</span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="mast-stats" aria-label="数据概览">
+      <div class="stat">
+        <span class="stat-idx">01</span>
+        <div class="stat-body"><strong id="stat-jobs">—</strong><span class="stat-label">在架需求 <em>Requests</em></span></div>
+      </div>
+      <div class="stat">
+        <span class="stat-idx">02</span>
+        <div class="stat-body"><strong id="stat-teachers">—</strong><span class="stat-label">教师简历 <em>Teachers</em></span></div>
+      </div>
+      <div class="stat">
+        <span class="stat-idx">03</span>
+        <div class="stat-body"><strong id="stat-matches">—</strong><span class="stat-label">匹配记录 <em>Matches</em></span></div>
+      </div>
+      <div class="stat">
+        <span class="stat-idx">04</span>
+        <div class="stat-body"><strong id="stat-latest">—</strong><span class="stat-label" id="stat-latest-year">最新发布</span></div>
+      </div>
+    </div>
+    <div class="mast-foot">
+      <span class="health" id="health">连接中</span>
+      <span id="stat-meta">正在读取本地数据…</span>
+    </div>
+  </header>
+
+  <nav class="indexbar" aria-label="视图索引">
+    <div class="tabs" role="tablist" aria-label="数据视图">
+      <button class="tab" type="button" role="tab" aria-selected="true" data-tab="jobs">
+        <span class="tab-idx">01</span><span class="tab-name">需求单</span><em class="tab-en">Requests</em><span class="tab-count" id="count-jobs">0</span>
+      </button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="teachers">
+        <span class="tab-idx">02</span><span class="tab-name">教师</span><em class="tab-en">Teachers</em><span class="tab-count" id="count-teachers">0</span>
+      </button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="matches">
+        <span class="tab-idx">03</span><span class="tab-name">匹配</span><em class="tab-en">Matching</em><span class="tab-count" id="count-matches">0</span>
+      </button>
+    </div>
+    <div class="indexbar-actions">
+      <button class="text-btn open-filters" id="open-filters" type="button" aria-label="打开筛选面板">筛选</button>
+    </div>
+  </nav>
+
+  <div class="workspace">
+    <aside class="rail" id="rail" aria-label="目录与筛选">
+      <div class="rail-head">
+        <p class="kicker">目录 <span class="sep">/</span> Index</p>
+        <button class="square-btn rail-close" type="button" data-close-rail aria-label="关闭筛选面板">×</button>
+      </div>
+      <div class="rail-group">
+        <div class="field">
+          <label for="f-city"><span class="idx">01</span><span>城市</span><em>City</em></label>
+          <div class="select-wrap"><select id="f-city"><option value="">全部城市</option></select></div>
+        </div>
+        <div class="field">
+          <label for="f-subject"><span class="idx">02</span><span>科目</span><em>Subject</em></label>
+          <div class="select-wrap"><select id="f-subject"><option value="">全部科目</option></select></div>
+        </div>
+        <div class="field">
+          <span class="kicker" style="display:flex;align-items:baseline;gap:7px;margin-bottom:6px"><span class="idx">03</span>授课方式<em style="margin-left:auto;font-size:8.5px;letter-spacing:.16em;color:var(--faint)">Mode</em></span>
+          <div class="stamps" id="mode-stamps" role="group" aria-label="授课方式">
+            <button class="stamp is-active" type="button" data-mode-filter="" aria-pressed="true">不限</button>
+            <button class="stamp" type="button" data-mode-filter="offline" aria-pressed="false">线下</button>
+            <button class="stamp" type="button" data-mode-filter="online" aria-pressed="false">线上</button>
+          </div>
+        </div>
+        <div class="field" id="field-tag">
+          <span class="kicker" style="display:flex;align-items:baseline;gap:7px;margin-bottom:6px"><span class="idx">04</span>标签<em style="margin-left:auto;font-size:8.5px;letter-spacing:.16em;color:var(--faint)">Tags</em></span>
+          <div class="stamps" id="tag-stamps" role="group" aria-label="标签">
+            <button class="stamp is-active" type="button" data-tag-filter="" aria-pressed="true">全部</button>
+            <button class="stamp" type="button" data-tag-filter="pinned" aria-pressed="false">置顶</button>
+            <button class="stamp" type="button" data-tag-filter="fulltime" aria-pressed="false">专职</button>
+            <button class="stamp" type="button" data-tag-filter="institution" aria-pressed="false">机构</button>
+            <button class="stamp" type="button" data-tag-filter="non_zhejiang" aria-pressed="false">入户</button>
+          </div>
+        </div>
+        <div class="field" id="field-hourly">
+          <label for="f-hourly"><span class="idx">05</span><span>最低时薪</span><em>¥ / Hour</em></label>
+          <input id="f-hourly" type="number" inputmode="numeric" min="0" step="10" placeholder="不限">
+        </div>
+        <div class="field">
+          <label for="f-search"><span class="idx">06</span><span>检索</span><em>Search</em></label>
+          <div class="search-wrap">
+            <input id="f-search" type="search" autocomplete="off" placeholder="年级、科目、地址、要求…">
+            <kbd>/</kbd>
+          </div>
+        </div>
+        <button class="text-btn rail-reset" id="reset-filters" type="button">清除全部条件</button>
+        <p class="rail-note" id="filter-scope">筛选作用于需求单</p>
+      </div>
+      <div class="rail-foot">
+        <p class="kicker">Run Log 抓取记录</p>
+        <p id="stat-run">尚未读取抓取记录。</p>
+        <p class="mono" id="profile-id">本地 SQLite · 档案 —</p>
+      </div>
+    </aside>
+
+    <main class="main" id="main">
+      <div class="result-head">
+        <div>
+          <p class="kicker accent" id="result-kicker">Section 01 / Requests</p>
+          <h2 id="result-title">需求单</h2>
+        </div>
+        <div class="result-side">
+          <p id="result-meta" aria-live="polite">正在载入记录…</p>
+          <div class="filter-summary" id="filter-summary"></div>
+        </div>
+      </div>
+      <div class="view" id="view" aria-live="polite"></div>
+    </main>
+  </div>
+
+  <footer class="colophon">
+    <span>ZJJJZX · Local Data Ledger</span>
+    <span>数据来自本地 /api/* · 不改动站点</span>
+  </footer>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="档案详情" hidden></aside>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script>
+(function () {
+  "use strict";
+
+  var els = {
+    rail: document.getElementById("rail"),
+    scrim: document.getElementById("scrim"),
+    drawer: document.getElementById("drawer"),
+    toast: document.getElementById("toast"),
+    view: document.getElementById("view"),
+    resultKicker: document.getElementById("result-kicker"),
+    resultTitle: document.getElementById("result-title"),
+    resultMeta: document.getElementById("result-meta"),
+    filterSummary: document.getElementById("filter-summary"),
+    statJobs: document.getElementById("stat-jobs"),
+    statTeachers: document.getElementById("stat-teachers"),
+    statMatches: document.getElementById("stat-matches"),
+    statLatest: document.getElementById("stat-latest"),
+    statLatestYear: document.getElementById("stat-latest-year"),
+    statMeta: document.getElementById("stat-meta"),
+    statRun: document.getElementById("stat-run"),
+    issueNo: document.getElementById("issue-no"),
+    issueDate: document.getElementById("issue-date"),
+    profileId: document.getElementById("profile-id"),
+    health: document.getElementById("health"),
+    fCity: document.getElementById("f-city"),
+    fSubject: document.getElementById("f-subject"),
+    fHourly: document.getElementById("f-hourly"),
+    fSearch: document.getElementById("f-search"),
+    fieldTag: document.getElementById("field-tag"),
+    fieldHourly: document.getElementById("field-hourly"),
+    modeStamps: document.getElementById("mode-stamps"),
+    tagStamps: document.getElementById("tag-stamps"),
+    filterScope: document.getElementById("filter-scope"),
+    countJobs: document.getElementById("count-jobs"),
+    countTeachers: document.getElementById("count-teachers"),
+    countMatches: document.getElementById("count-matches")
+  };
+
+  var state = {
+    tab: "jobs",
+    filters: { city: "", subject: "", mode: "", tag: "", min_hourly: "", search: "" },
+    jobs: [],
+    teachers: [],
+    matches: { teacher: [], parent: [] },
+    loaded: { jobs: false, teachers: false, matches: false },
+    stats: null,
+    matchRole: "teacher",
+    minScore: 0,
+    teacherShown: 30,
+    drawer: null,
+    lastFocus: null,
+    decisionBusy: false
+  };
+
+  var seq = { jobs: 0, teachers: 0, matches: 0, stats: 0, health: 0, drawer: 0 };
+  var closeTimer = null;
+  var toastTimer = null;
+
+  var TAG_COLUMNS = {
+    pinned: "is_pinned",
+    fulltime: "is_fulltime",
+    institution: "is_institution",
+    non_zhejiang: "non_zhejiang"
+  };
+
+  var TAG_NAMES = {
+    pinned: "置顶",
+    fulltime: "专职",
+    institution: "机构",
+    non_zhejiang: "高端入户"
+  };
+
+  var DIM_LABELS = {
+    subject: "科目",
+    grade: "年级",
+    location: "地点",
+    price: "课酬",
+    mode: "授课方式",
+    education: "学历",
+    school: "院校",
+    experience: "经验",
+    freshness: "新鲜度"
+  };
+
+  var DIM_ORDER = ["subject", "grade", "location", "price", "mode", "education", "school", "experience", "freshness"];
+
+  var DECISION_LABELS = {
+    pending: "待定",
+    interested: "感兴趣",
+    contacted: "已联系",
+    rejected: "已忽略"
+  };
+
+  var DECISION_OPTIONS = [
+    ["interested", "感兴趣"],
+    ["contacted", "已联系"],
+    ["rejected", "忽略"],
+    ["pending", "重置"]
+  ];
+
+  // ---------- 基础工具 ----------
+  function esc(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+    });
+  }
+
+  function $(selector, root) {
+    return (root || document).querySelector(selector);
+  }
+
+  function $$(selector, root) {
+    return Array.prototype.slice.call((root || document).querySelectorAll(selector));
+  }
+
+  function pad2(value) {
+    return String(value).padStart(2, "0");
+  }
+
+  function pad3(value) {
+    var number = Number(value);
+    if (!isFinite(number)) return "000";
+    return String(Math.max(0, Math.round(number))).padStart(3, "0");
+  }
+
+  function safeNumber(value) {
+    var number = Number(value);
+    return isFinite(number) ? number : 0;
+  }
+
+  function parseDate(value) {
+    if (!value) return null;
+    var date = new Date(value);
+    return isNaN(date.getTime()) ? null : date;
+  }
+
+  function fmtDate(value) {
+    var date = parseDate(value);
+    if (!date) return value ? String(value).slice(0, 16).replace("T", " ") : "—";
+    return date.getFullYear() + "-" + pad2(date.getMonth() + 1) + "-" + pad2(date.getDate()) +
+      " " + pad2(date.getHours()) + ":" + pad2(date.getMinutes());
+  }
+
+  function fmtDay(value) {
+    var date = parseDate(value);
+    if (!date) return value ? String(value).slice(0, 10) : "—";
+    return date.getFullYear() + "." + pad2(date.getMonth() + 1) + "." + pad2(date.getDate());
+  }
+
+  function fmtShortDate(value) {
+    var date = parseDate(value);
+    if (!date) return value ? String(value).slice(0, 10).replace(/-/g, ".") : "—";
+    return pad2(date.getMonth() + 1) + "." + pad2(date.getDate());
+  }
+
+  function debounce(fn, wait) {
+    var timer = null;
+    return function () {
+      var args = arguments;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(function () { fn.apply(null, args); }, wait);
+    };
+  }
+
+  function safeHref(url) {
+    if (!url) return "";
+    try {
+      var parsed = new URL(String(url), window.location.href);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") return parsed.href;
+    } catch (error) {
+      return "";
+    }
+    return "";
+  }
+
+  function subjectList(job) {
+    var list = Array.isArray(job.subjects) && job.subjects.length ? job.subjects.slice() : [];
+    if (!list.length && job.subject) list.push(job.subject);
+    return list.filter(Boolean);
+  }
+
+  function jobTitle(job) {
+    return job.title || [job.grade, job.subject].filter(Boolean).join(" · ") || job.ext_id;
+  }
+
+  function decisionLabel(value) {
+    return DECISION_LABELS[value] || "待定";
+  }
+
+  function tagName(value) {
+    return TAG_NAMES[value] || value;
+  }
+
+  async function api(path, options) {
+    var response = await fetch(path, Object.assign({ headers: { "Accept": "application/json" } }, options || {}));
+    var contentType = response.headers.get("Content-Type") || "";
+    var payload = null;
+    if (contentType.indexOf("application/json") >= 0) {
+      try { payload = await response.json(); } catch (error) { payload = null; }
+    }
+    if (!response.ok) {
+      var message = payload && (payload.message || payload.error);
+      throw new Error(message || "请求失败（HTTP " + response.status + "）");
+    }
+    return payload;
+  }
+
+  function showToast(message, kind) {
+    els.toast.textContent = message;
+    els.toast.className = "toast" + (kind === "error" ? " error" : "");
+    els.toast.hidden = false;
+    window.clearTimeout(toastTimer);
+    window.requestAnimationFrame(function () { els.toast.classList.add("show"); });
+    toastTimer = window.setTimeout(function () {
+      els.toast.classList.remove("show");
+      window.setTimeout(function () {
+        if (!els.toast.classList.contains("show")) els.toast.hidden = true;
+      }, 220);
+    }, 2800);
+  }
+
+  // ---------- 结果页头与筛选摘要 ----------
+  function setResultHead(kicker, title, metaHtml) {
+    els.resultKicker.textContent = kicker;
+    els.resultTitle.textContent = title;
+    els.resultMeta.innerHTML = metaHtml || "";
+  }
+
+  function isJobFilterContext() {
+    return state.tab === "jobs" || (state.tab === "matches" && state.matchRole === "teacher");
+  }
+
+  function filterSummaryHtml() {
+    var parts = [];
+    var f = state.filters;
+    var jobOnly = isJobFilterContext();
+    if (f.city) parts.push(["城市", f.city]);
+    if (f.subject) parts.push(["科目", f.subject]);
+    if (f.mode) parts.push(["方式", f.mode === "online" ? "线上" : "线下"]);
+    if (jobOnly && f.tag) parts.push(["标签", tagName(f.tag)]);
+    if (jobOnly && f.min_hourly) parts.push(["时薪", "≥ " + f.min_hourly + " 元"]);
+    if (f.search) parts.push(["检索", f.search]);
+    if (!parts.length) return '<span class="fs fs--muted">全部记录</span>';
+    return parts.map(function (part) {
+      return '<span class="fs"><i>' + esc(part[0]) + "</i>" + esc(part[1]) + "</span>";
+    }).join("");
+  }
+
+  function updateFilterSummary() {
+    els.filterSummary.innerHTML = filterSummaryHtml();
+  }
+
+  function syncStampGroup(container, attribute, value) {
+    if (!container) return;
+    $$("[" + attribute + "]", container).forEach(function (button) {
+      var active = (button.getAttribute(attribute) || "") === value;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+  }
+
+  function syncFilterVisibility() {
+    var jobOnly = isJobFilterContext();
+    els.fieldTag.hidden = !jobOnly;
+    els.fieldHourly.hidden = !jobOnly;
+    if (state.tab === "jobs") {
+      els.filterScope.textContent = "筛选作用于需求单记录。";
+      els.fSearch.placeholder = "年级、科目、地址、要求…";
+    } else if (state.tab === "teachers") {
+      els.filterScope.textContent = "筛选作用于教师档案；标签与时薪不适用。";
+      els.fSearch.placeholder = "姓名、学校、经历…";
+    } else if (state.matchRole === "teacher") {
+      els.filterScope.textContent = "筛选同时作用于需求类匹配条目。";
+      els.fSearch.placeholder = "匹配条目关键词…";
+    } else {
+      els.filterScope.textContent = "筛选同时作用于教师类匹配条目；标签与时薪不适用。";
+      els.fSearch.placeholder = "匹配条目关键词…";
+    }
+  }
+
+  // ---------- 概览 ----------
+  function paintStats(data) {
+    els.statJobs.textContent = pad3(data.jobs);
+    els.statTeachers.textContent = pad3(data.teachers);
+    els.statMatches.textContent = pad3(data.matches);
+    els.countJobs.textContent = String(safeNumber(data.jobs));
+    els.countTeachers.textContent = String(safeNumber(data.teachers));
+    els.countMatches.textContent = String(safeNumber(data.matches));
+
+    var latest = parseDate(data.latest_publish);
+    els.statLatest.textContent = latest ? pad2(latest.getMonth() + 1) + "." + pad2(latest.getDate()) : "—";
+    els.statLatestYear.textContent = latest ? "最新发布 · " + latest.getFullYear() : "最新发布";
+
+    var run = data.last_run || null;
+    els.issueNo.textContent = run && run.id ? "NO. " + pad2(run.id) : "试刊";
+    els.issueDate.textContent = latest ? fmtDay(data.latest_publish) : "—";
+
+    if (run && run.finished_at) {
+      var line = "上次抓取 " + fmtDate(run.finished_at) + " · 抓取 " + safeNumber(run.fetched) +
+        " · 新增 " + safeNumber(run.new_count) + " / 更新 " + safeNumber(run.updated_count);
+      els.statMeta.textContent = line;
+      els.statRun.textContent = line;
+    } else if (safeNumber(data.jobs) || safeNumber(data.teachers)) {
+      els.statMeta.textContent = "已有本地数据，尚未记录抓取批次。";
+      els.statRun.textContent = "已有本地数据，尚未记录抓取批次。";
+    } else {
+      els.statMeta.textContent = "尚无本地数据，先运行 zjjjzx fetch。";
+      els.statRun.textContent = "尚无本地数据，先运行 zjjjzx fetch。";
+    }
+
+    els.profileId.textContent = "本地 SQLite · 档案 " +
+      (data.profile_scope ? String(data.profile_scope).slice(0, 10) : "—");
+  }
+
+  function fillSelect(select, placeholder, items) {
+    var current = select.value;
+    var options = ['<option value="">' + esc(placeholder) + "</option>"];
+    var names = [];
+    (items || []).forEach(function (item) {
+      var name = item && item.name != null ? String(item.name) : "";
+      if (!name) return;
+      names.push(name);
+      var suffix = item.count == null ? "" : "（" + item.count + "）";
+      options.push('<option value="' + esc(name) + '">' + esc(name + suffix) + "</option>");
+    });
+    select.innerHTML = options.join("");
+    select.value = names.indexOf(current) >= 0 ? current : "";
+    return select.value;
+  }
+
+  function fillFacetSelects(facets) {
+    state.filters.city = fillSelect(els.fCity, "全部城市", facets.cities || []);
+    state.filters.subject = fillSelect(els.fSubject, "全部科目", facets.subjects || []);
+  }
+
+  async function loadStats() {
+    var token = ++seq.stats;
+    try {
+      var data = await api("/api/stats");
+      if (token !== seq.stats) return;
+      state.stats = data;
+      paintStats(data);
+      fillFacetSelects(data.facets || {});
+      updateFilterSummary();
+    } catch (error) {
+      if (token !== seq.stats) return;
+      els.statMeta.textContent = "概览读取失败：" + error.message;
+      els.issueDate.textContent = "读取失败";
+    }
+  }
+
+  async function loadHealth() {
+    var token = ++seq.health;
+    try {
+      var data = await api("/api/health");
+      if (token !== seq.health) return;
+      els.health.textContent = "本地服务正常 · v" + (data.version || "");
+      els.health.className = "health is-ok";
+      els.health.title = "数据库：" + (data.database || "");
+    } catch (error) {
+      if (token !== seq.health) return;
+      els.health.textContent = "服务连接失败";
+      els.health.className = "health is-bad";
+      els.health.removeAttribute("title");
+    }
+  }
+
+  // ---------- 查询与状态块 ----------
+  function buildJobQuery() {
+    var params = new URLSearchParams();
+    params.set("limit", "500");
+    var f = state.filters;
+    if (f.city) params.set("city", f.city);
+    if (f.subject) params.set("subject", f.subject);
+    if (f.mode) params.set("mode", f.mode);
+    if (f.tag) params.set("tag", f.tag);
+    if (f.min_hourly) params.set("min_hourly", f.min_hourly);
+    if (f.search) params.set("search", f.search);
+    return params.toString();
+  }
+
+  function buildTeacherQuery() {
+    var params = new URLSearchParams();
+    params.set("limit", "500");
+    var f = state.filters;
+    if (f.city) params.set("city", f.city);
+    if (f.subject) params.set("subject", f.subject);
+    if (f.mode) params.set("mode", f.mode);
+    if (f.search) params.set("search", f.search);
+    return params.toString();
+  }
+
+  function skeletonJobs() {
+    var cards = [];
+    for (var index = 0; index < 6; index += 1) {
+      cards.push('<div class="record sk-card" aria-hidden="true"><span class="sk sk-num"></span><span class="sk sk-title"></span>' +
+        '<span class="sk sk-line"></span><span class="sk sk-line short"></span><span class="sk sk-rule"></span></div>');
+    }
+    return '<div class="job-grid">' + cards.join("") + "</div>";
+  }
+
+  function skeletonTeachers() {
+    var cards = [];
+    for (var index = 0; index < 8; index += 1) {
+      cards.push('<div class="teacher-record sk-card" aria-hidden="true"><span class="sk sk-photo"></span>' +
+        '<span class="sk sk-title"></span><span class="sk sk-line"></span></div>');
+    }
+    return '<div class="teacher-grid">' + cards.join("") + "</div>";
+  }
+
+  function skeletonMatches() {
+    var rows = [];
+    for (var index = 0; index < 4; index += 1) {
+      rows.push('<div class="match-record sk-match" aria-hidden="true"><span class="sk sk-title"></span>' +
+        '<span class="sk sk-line"></span><span class="sk sk-line short"></span></div>');
+    }
+    return '<div class="match-list">' + rows.join("") + "</div>";
+  }
+
+  function noticeHtml(title, bodyHtml, action, isError) {
+    var button = "";
+    if (action === "refresh") button = '<button class="text-btn notice-action" type="button" data-refresh>重新读取数据</button>';
+    else if (action === "clear") button = '<button class="text-btn notice-action" type="button" data-clear-filters>清除筛选条件</button>';
+    else if (action === "retry") button = '<button class="text-btn notice-action" type="button" data-retry>重试</button>';
+    return '<div class="notice' + (isError ? " notice--error" : "") + '">' +
+      '<p class="kicker accent">' + (isError ? "Data Error / 读取异常" : "No Records / 暂无记录") + "</p>" +
+      "<h3>" + esc(title) + "</h3>" +
+      '<p class="notice-body">' + bodyHtml + "</p>" + button + "</div>";
+  }
+
+  function emptyNotice(kind) {
+    var total = state.stats ? safeNumber(kind === "jobs" ? state.stats.jobs : state.stats.teachers) : 0;
+    if (total <= 0) {
+      return noticeHtml("尚无本地数据", "先运行 <code>zjjjzx fetch</code> 抓取需求单与教师简历，完成后重新读取。", "refresh", false);
+    }
+    return noticeHtml(
+      kind === "jobs" ? "没有符合条件的需求单" : "没有符合条件的教师档案",
+      "调整城市、科目、授课方式或检索词，或清除全部筛选条件后重试。",
+      "clear",
+      false
+    );
+  }
+
+  function errorNotice(error) {
+    return noticeHtml("数据读取失败", esc(error && error.message ? error.message : String(error)), "retry", true);
+  }
+
+  // ---------- 需求单 ----------
+  function jobTags(job) {
+    var defs = [
+      ["is_pinned", "置顶", "stamp--accent"],
+      ["is_fulltime", "专职", ""],
+      ["is_institution", "机构", ""],
+      ["non_zhejiang", "入户", ""]
+    ];
+    return defs.filter(function (item) { return Boolean(job[item[0]]); }).map(function (item) {
+      return '<span class="stamp ' + item[2] + '">' + item[1] + "</span>";
+    }).join("");
+  }
+
+  function jobCard(job, index) {
+    var match = job.match;
+    var score;
+    if (match && match.hard_pass) {
+      score = '<span class="record-score"><strong>' + Math.round(safeNumber(match.score)) +
+        "</strong><span>Match</span></span>";
+    } else if (match) {
+      score = '<span class="score-empty" title="' + esc(match.reason || "硬条件未通过") + '">未通过</span>';
+    } else {
+      score = '<span class="score-empty">未评分</span>';
+    }
+    var subjects = subjectList(job).slice(0, 4).map(function (subject) {
+      return '<span class="stamp stamp--ink">' + esc(subject) + "</span>";
+    }).join("");
+    var decision = match && match.decision && match.decision !== "pending"
+      ? '<span class="stamp stamp--accent">' + esc(decisionLabel(match.decision)) + "</span>"
+      : "";
+    var width = match && match.hard_pass ? Math.max(0, Math.min(100, safeNumber(match.score))) : 0;
+    return '<article class="record job-record" data-job-card="' + esc(job.ext_id) + '" tabindex="0" role="button" aria-label="查看需求单 ' + esc(job.ext_id) + ' 的档案">' +
+      '<div class="record-top"><span class="record-no">' + pad3(index + 1) + "</span>" +
+        '<span class="record-flags">' + jobTags(job) + decision + "</span>" + score + "</div>" +
+      '<h3 class="record-title">' + esc(jobTitle(job)) + "</h3>" +
+      '<p class="record-id"><span class="mono">' + esc(job.ext_id) + "</span><span>/</span><span>" +
+        esc(job.city || "城市未标注") + "</span><span>/</span><span>" + esc(fmtShortDate(job.publish_date)) + "</span></p>" +
+      '<p class="record-price">' + esc(job.price_text || "课酬面议") +
+        (job.hourly_text ? '<span class="price-note">' + esc(job.hourly_text) + "</span>" : "") + "</p>" +
+      '<p class="record-addr">' + esc(job.address || "地址未标注") + "</p>" +
+      (job.requirements ? '<p class="record-clamp">' + esc(job.requirements) + "</p>" : '<p class="record-clamp">站点未填写教师要求。</p>') +
+      '<div class="record-subjects">' + subjects + "</div>" +
+      '<div class="record-foot"><span>' + esc([job.teaching_mode, job.teaching_time].filter(Boolean).join(" · ") || "授课方式未标注") +
+        '</span><span class="foot-arrow">查看档案 →</span></div>' +
+      '<span class="score-rule" aria-hidden="true"><i style="width:' + width.toFixed(1) + '%"></i></span>' +
+      "</article>";
+  }
+
+  async function loadJobs() {
+    var token = ++seq.jobs;
+    setResultHead("Section 01 / Requests", "需求单", "正在载入记录…");
+    updateFilterSummary();
+    els.view.innerHTML = skeletonJobs();
+    try {
+      var data = await api("/api/jobs?" + buildJobQuery());
+      if (token !== seq.jobs || state.tab !== "jobs") return;
+      state.jobs = Array.isArray(data) ? data : [];
+      state.loaded.jobs = true;
+      renderJobs();
+    } catch (error) {
+      if (token !== seq.jobs || state.tab !== "jobs") return;
+      els.resultMeta.textContent = "载入失败";
+      els.view.innerHTML = errorNotice(error);
+    }
+  }
+
+  function renderJobs() {
+    setResultHead("Section 01 / Requests", "需求单", "<b>" + pad3(state.jobs.length) + "</b> 条记录");
+    updateFilterSummary();
+    if (!state.jobs.length) {
+      els.view.innerHTML = emptyNotice("jobs");
+      return;
+    }
+    els.view.innerHTML = '<div class="job-grid">' + state.jobs.map(function (job, index) {
+      return jobCard(job, index);
+    }).join("") + "</div>";
+  }
+
+  // ---------- 教师 ----------
+  function teacherCard(teacher, index) {
+    var name = teacher.name || "未署名";
+    var photo = teacher.photo_proxy || "";
+    var hasScore = teacher.match && teacher.match.hard_pass;
+    var subjects = (teacher.subjects || []).slice(0, 3).map(function (subject) {
+      return '<span class="stamp">' + esc(subject) + "</span>";
+    }).join("");
+    return '<article class="teacher-record" data-teacher-card="' + esc(teacher.ext_id) + '" tabindex="0" role="button" aria-label="查看教师 ' + esc(name) + ' 的档案">' +
+      '<div class="teacher-photo">' +
+        '<span class="photo-initial" aria-hidden="true">' + esc(name.slice(0, 1)) + "</span>" +
+        (photo ? '<img src="' + esc(photo) + '" alt="' + esc(name) + '的照片" loading="lazy" decoding="async" onerror="this.classList.add(\'photo-error\')">' : "") +
+        (teacher.is_pinned ? '<span class="stamp stamp--accent photo-stamp">置顶</span>' : "") +
+        (hasScore ? '<span class="photo-score">' + Math.round(safeNumber(teacher.match.score)) + "</span>" : "") +
+      "</div>" +
+      '<div class="teacher-body">' +
+        '<div class="teacher-name-row"><h3>' + esc(name) + '</h3><span class="record-no">' + pad3(index + 1) + "</span></div>" +
+        '<p class="teacher-degree">' + esc([teacher.education, teacher.school, teacher.major].filter(Boolean).join(" · ") || "学历院校未标注") + "</p>" +
+        '<div class="teacher-subjects">' + subjects + "</div>" +
+        '<p class="teacher-meta">' + esc((teacher.cities || []).join("、") || "意向城市未标注") + "</p>" +
+        '<p class="teacher-meta">' + esc((teacher.modes || []).join("、") || "方式未标注") + "</p>" +
+      "</div></article>";
+  }
+
+  async function loadTeachers() {
+    var token = ++seq.teachers;
+    setResultHead("Section 02 / Teachers", "教师档案", "正在载入档案…");
+    updateFilterSummary();
+    els.view.innerHTML = skeletonTeachers();
+    try {
+      var data = await api("/api/teachers?" + buildTeacherQuery());
+      if (token !== seq.teachers || state.tab !== "teachers") return;
+      state.teachers = Array.isArray(data) ? data : [];
+      state.loaded.teachers = true;
+      state.teacherShown = 30;
+      renderTeachers();
+    } catch (error) {
+      if (token !== seq.teachers || state.tab !== "teachers") return;
+      els.resultMeta.textContent = "载入失败";
+      els.view.innerHTML = errorNotice(error);
+    }
+  }
+
+  function renderTeachers() {
+    setResultHead("Section 02 / Teachers", "教师档案", "<b>" + pad3(state.teachers.length) + "</b> 位教师");
+    updateFilterSummary();
+    if (!state.teachers.length) {
+      els.view.innerHTML = emptyNotice("teachers");
+      return;
+    }
+    var shown = state.teachers.slice(0, state.teacherShown);
+    var more = state.teachers.length - shown.length;
+    els.view.innerHTML = '<div class="teacher-grid">' + shown.map(function (teacher, index) {
+      return teacherCard(teacher, index);
+    }).join("") + "</div>" +
+      (more > 0
+        ? '<div class="more-row"><button class="text-btn load-more" type="button" data-load-more>载入更多档案<span>剩余 ' + more + " 位</span></button></div>"
+        : "");
+  }
+
+  // ---------- 匹配 ----------
+  function breakdownTable(breakdown) {
+    var data = breakdown && typeof breakdown === "object" ? breakdown : {};
+    var keys = Object.keys(data).sort(function (a, b) {
+      var ia = DIM_ORDER.indexOf(a);
+      var ib = DIM_ORDER.indexOf(b);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    });
+    if (!keys.length) return '<p class="muted-note">暂无评分构成。</p>';
+    return '<div class="bd-wrap"><table class="bd"><thead><tr><th>维度</th><th>权重</th><th>得分</th><th>说明</th></tr></thead><tbody>' +
+      keys.map(function (key) {
+        var row = data[key] || {};
+        var value = Math.max(0, Math.min(1, safeNumber(row.value)));
+        return "<tr><td><span class=\"bd-name\">" + esc(DIM_LABELS[key] || key) + '</span><span class="bd-bar"><i style="width:' +
+          (value * 100).toFixed(0) + '%"></i></span></td>' +
+          '<td class="num">' + esc(row.weight == null ? "—" : row.weight) + "</td>" +
+          '<td class="num">' + esc(row.points == null ? "—" : row.points) + "</td>" +
+          '<td class="note">' + esc(row.note || "") + "</td></tr>";
+      }).join("") + "</tbody></table></div>";
+  }
+
+  function hasVisibleFilters() {
+    var f = state.filters;
+    var jobOnly = isJobFilterContext();
+    return Boolean(f.city || f.subject || f.mode || f.search || (jobOnly && (f.tag || f.min_hourly)));
+  }
+
+  function modeMatches(text, mode) {
+    var value = String(text || "");
+    return mode === "online" ? value.indexOf("线上") >= 0 : value.indexOf("线下") >= 0;
+  }
+
+  function matchPassesFilters(match, role) {
+    var item = match.item;
+    if (!item) return !hasVisibleFilters();
+    var f = state.filters;
+    if (f.city) {
+      if (role === "teacher") {
+        if (String(item.city || "").indexOf(f.city) < 0) return false;
+      } else if (!(item.cities || []).some(function (city) { return String(city).indexOf(f.city) >= 0; })) {
+        return false;
+      }
+    }
+    if (f.subject) {
+      var subjects = Array.isArray(item.subjects) && item.subjects.length ? item.subjects : (item.subject ? [item.subject] : []);
+      if (!subjects.some(function (subject) { return String(subject).indexOf(f.subject) >= 0; })) return false;
+    }
+    if (f.mode) {
+      var modeText = role === "teacher" ? item.teaching_mode : (item.modes || []).join(" ");
+      if (!modeMatches(modeText, f.mode)) return false;
+    }
+    if (role === "teacher" && f.tag) {
+      var column = TAG_COLUMNS[f.tag];
+      if (column && !item[column]) return false;
+    }
+    if (role === "teacher" && f.min_hourly) {
+      var raw = item.hourly_max != null ? item.hourly_max : item.hourly_min;
+      var hourly = Number(raw);
+      if (!isFinite(hourly) || hourly < Number(f.min_hourly)) return false;
+    }
+    if (f.search) {
+      var fields = role === "teacher"
+        ? [item.title, item.grade, item.subject, item.city, item.address, item.requirements, item.student_situation, (item.subjects || []).join(" ")]
+        : [item.name, item.school, item.major, (item.subjects || []).join(" "), (item.cities || []).join(" "), (item.modes || []).join(" "), item.experience, item.self_intro, item.certificates];
+      var haystack = fields.filter(Boolean).join(" ").toLowerCase();
+      if (haystack.indexOf(f.search.toLowerCase()) < 0) return false;
+    }
+    return true;
+  }
+
+  function filteredMatches(role) {
+    return (state.matches[role] || []).filter(function (match) {
+      return safeNumber(match.score) >= Number(state.minScore) && matchPassesFilters(match, role);
+    });
+  }
+
+  function matchRow(match, index, role) {
+    var item = match.item || {};
+    var isJob = role === "teacher";
+    var title = isJob ? jobTitle(item) : (item.name || match.item_id);
+    var meta = isJob
+      ? [item.city, item.price_text, item.teaching_mode].filter(Boolean).join(" · ")
+      : [[item.education, item.school, item.major].filter(Boolean).join(" · "), (item.cities || []).join("、")].filter(Boolean).join(" · ");
+    var decision = match.decision || "pending";
+    var width = Math.max(0, Math.min(100, safeNumber(match.score)));
+    var kicker = (isJob ? "需求单" : "教师档案") + " · " + match.item_id;
+    var openButton = item && Object.keys(item).length && !match.item_missing
+      ? '<button class="text-btn" type="button" data-open-' + (isJob ? "job" : "teacher") + '="' + esc(match.item_id) + '">查看档案 →</button>'
+      : '<span class="fs fs--muted">条目已失效</span>';
+    return '<article class="match-record">' +
+      '<div class="match-index"><span class="record-no">' + pad3(index + 1) + '</span><span class="match-role-mark">' + (isJob ? "REQ" : "TCH") + "</span></div>" +
+      '<div class="match-score"><strong>' + safeNumber(match.score).toFixed(1) + "</strong><span>Score</span>" +
+        '<span class="score-rule" aria-hidden="true"><i style="width:' + width.toFixed(1) + '%"></i></span></div>' +
+      '<div class="match-body">' +
+        '<p class="match-kicker">' + esc(kicker) +
+          (decision !== "pending" ? '<span class="stamp stamp--accent">' + esc(decisionLabel(decision)) + "</span>" : "") + "</p>" +
+        '<h3 class="match-title">' + esc(title) + "</h3>" +
+        '<p class="match-meta">' + esc(meta || "信息未标注") + "</p>" +
+        '<p class="match-reason">' + esc(match.reason || "通过规则预筛") +
+          (match.llm_pass === false ? " · 语义复核未通过" : "") + "</p>" +
+        breakdownTable(match.breakdown) +
+        '<div class="match-foot"><span class="mono">' + esc(match.item_id) + " · " + esc(decisionLabel(decision)) + "</span>" +
+          openButton + "</div>" +
+      "</div></article>";
+  }
+
+  function emptyMatchesBody(role) {
+    if (role === "parent") {
+      return noticeHtml("暂无家长视角匹配", "运行 <code>zjjjzx match --role parent</code> 生成教师推荐；结果写入本地数据库后刷新即可。", "refresh", false);
+    }
+    return noticeHtml("暂无教师视角匹配", "运行 <code>zjjjzx match</code> 按个人档案评分需求单。", "refresh", false);
+  }
+
+  function matchesBody(role) {
+    var all = state.matches[role] || [];
+    if (!all.length) return emptyMatchesBody(role);
+    var rows = filteredMatches(role);
+    if (!rows.length) {
+      return noticeHtml("没有符合筛选的匹配", "降低分数下限，或清除侧边栏筛选条件后重试。", "clear", false);
+    }
+    return rows.map(function (match, index) { return matchRow(match, index, role); }).join("");
+  }
+
+  function updateMatchesMeta() {
+    var rows = filteredMatches(state.matchRole);
+    var total = (state.matches[state.matchRole] || []).length;
+    els.resultMeta.innerHTML = "<b>" + pad3(rows.length) + "</b> / " + pad3(total) + " 条";
+    updateFilterSummary();
+  }
+
+  function refreshMatchList() {
+    if (state.tab !== "matches") return;
+    var list = document.getElementById("match-list");
+    if (list) list.innerHTML = matchesBody(state.matchRole);
+    updateMatchesMeta();
+  }
+
+  function renderMatches() {
+    setResultHead("Section 03 / Matching", "匹配评估", "");
+    updateFilterSummary();
+    var role = state.matchRole;
+    var teacherCount = (state.matches.teacher || []).length;
+    var parentCount = (state.matches.parent || []).length;
+    var toolbar = '<div class="match-toolbar">' +
+      '<div class="role-switch" role="group" aria-label="匹配视角">' +
+        '<button class="role-btn' + (role === "teacher" ? " is-active" : "") + '" type="button" data-match-role="teacher" aria-pressed="' + (role === "teacher") + '">' +
+          '<span class="idx">01</span>教师 → 需求 <span class="role-count">' + teacherCount + "</span></button>" +
+        '<button class="role-btn' + (role === "parent" ? " is-active" : "") + '" type="button" data-match-role="parent" aria-pressed="' + (role === "parent") + '">' +
+          '<span class="idx">02</span>家长 → 教师 <span class="role-count">' + parentCount + "</span></button>" +
+      "</div>" +
+      '<label class="threshold" for="match-score">分数下限' +
+        '<input id="match-score" type="range" min="0" max="100" step="1" value="' + state.minScore + '">' +
+        '<output id="match-score-out">≥ ' + state.minScore + "</output></label>" +
+      "</div>";
+    els.view.innerHTML = toolbar + '<div class="match-list" id="match-list">' + matchesBody(role) + "</div>";
+    updateMatchesMeta();
+  }
+
+  async function loadMatches(force) {
+    if (state.loaded.matches && !force) {
+      renderMatches();
+      return;
+    }
+    var token = ++seq.matches;
+    setResultHead("Section 03 / Matching", "匹配评估", "正在载入匹配结果…");
+    updateFilterSummary();
+    els.view.innerHTML = skeletonMatches();
+    try {
+      var results = await Promise.all([
+        api("/api/matches?role=teacher&limit=500"),
+        api("/api/matches?role=parent&limit=500")
+      ]);
+      if (token !== seq.matches || state.tab !== "matches") return;
+      state.matches.teacher = Array.isArray(results[0]) ? results[0] : [];
+      state.matches.parent = Array.isArray(results[1]) ? results[1] : [];
+      state.loaded.matches = true;
+      els.countMatches.textContent = String(state.matches.teacher.length + state.matches.parent.length);
+      renderMatches();
+    } catch (error) {
+      if (token !== seq.matches || state.tab !== "matches") return;
+      els.resultMeta.textContent = "载入失败";
+      els.view.innerHTML = errorNotice(error);
+    }
+  }
+
+  // ---------- 档案抽屉 ----------
+  function drawerHead(kicker, title, subHtml) {
+    return '<div class="drawer-head"><div>' +
+      '<p class="kicker accent">' + esc(kicker) + "</p>" +
+      "<h2>" + esc(title) + "</h2>" +
+      '<p class="drawer-sub">' + subHtml + "</p></div>" +
+      '<button class="square-btn" type="button" data-close-drawer aria-label="关闭档案">×</button></div>';
+  }
+
+  function fact(label, value, sub) {
+    return '<div class="fact"><dt>' + esc(label) + "</dt><dd>" + esc(value || "未标注") +
+      (sub ? "<small>" + esc(sub) + "</small>" : "") + "</dd></div>";
+  }
+
+  function decisionButtons(role, itemId, current) {
+    return DECISION_OPTIONS.map(function (option) {
+      var active = current === option[0];
+      return '<button class="stamp decision-stamp' + (active ? " is-active" : "") + '" type="button" data-decision="' +
+        option[0] + '" data-decision-role="' + esc(role) + '" data-decision-id="' + esc(itemId) +
+        '" aria-pressed="' + active + '">' + option[1] + "</button>";
+    }).join("");
+  }
+
+  function matchSection(match, role, itemId) {
+    if (!match) {
+      return '<p class="muted-note">尚无匹配记录。运行 <code>zjjjzx match' +
+        (role === "parent" ? " --role parent" : "") + "</code> 生成评分。</p>";
+    }
+    var score = match.hard_pass ? safeNumber(match.score).toFixed(1) : "—";
+    var llm = match.llm_reason ? '<p class="llm-note">语义复核：' + esc(match.llm_reason) + "</p>" : "";
+    return '<div class="score-summary">' +
+        '<div class="score-figure"><strong>' + score + "</strong><span>Score / 100</span></div>" +
+        '<div class="score-copy"><p class="score-status">' + (match.hard_pass ? "通过硬条件预筛" : "未通过硬条件预筛") +
+          "</p><p>" + esc(match.reason || "无说明") + "</p>" + llm + "</div>" +
+      "</div>" +
+      breakdownTable(match.breakdown) +
+      '<div class="decision-block"><p class="kicker">Decision 标记</p>' +
+        '<div class="decision-stamps">' + decisionButtons(role, itemId, match.decision || "pending") + "</div></div>";
+  }
+
+  function jobDrawer(job) {
+    var source = safeHref(job.source_url);
+    var map = safeHref(job.map_url);
+    var subjects = subjectList(job).map(function (subject) {
+      return '<span class="stamp stamp--ink">' + esc(subject) + "</span>";
+    }).join("");
+    var sub = "编号 <span class=\"mono\">" + esc(job.ext_id) + "</span>" +
+      (job.job_id ? " · 站内 ID " + esc(job.job_id) : "") +
+      " · 发布 " + esc(fmtDate(job.publish_date));
+    return drawerHead("Archive 档案 · 需求单", jobTitle(job), sub) +
+      '<div class="drawer-body">' +
+        '<div class="drawer-links">' +
+          (source ? '<a class="text-btn" href="' + esc(source) + '" target="_blank" rel="noopener noreferrer">站点原页 ↗</a>' : "") +
+          (map ? '<a class="text-btn" href="' + esc(map) + '" target="_blank" rel="noopener noreferrer">地图搜索 ↗</a>' : "") +
+          '<button class="text-btn" type="button" data-copy-job>复制摘要</button>' +
+        "</div>" +
+        '<dl class="facts">' +
+          fact("课酬", job.price_text || "面议", job.hourly_text) +
+          fact("城市", job.city) +
+          fact("地址", job.address) +
+          fact("授课方式", job.teaching_mode) +
+          fact("授课时间", job.teaching_time) +
+          fact("学生性别", job.student_gender) +
+          fact("服务费", job.service_fee) +
+          fact("发布时间", fmtDate(job.publish_date)) +
+        "</dl>" +
+        '<div class="drawer-stamps">' + subjects + jobTags(job) + "</div>" +
+        '<section class="drawer-section"><h3><span class="idx">01</span>教师要求</h3><p class="prose">' +
+          esc(job.requirements || "站点未填写") + "</p></section>" +
+        '<section class="drawer-section"><h3><span class="idx">02</span>学生情况</h3><p class="prose">' +
+          esc(job.student_situation || "站点未填写") + "</p></section>" +
+        '<section class="drawer-section"><h3><span class="idx">03</span>匹配评分</h3>' +
+          matchSection(job.match, "teacher", job.ext_id) + "</section>" +
+        '<p class="drawer-foot mono">编号 ' + esc(job.ext_id) +
+          (job.job_id ? " · 站内 ID " + esc(job.job_id) : "") +
+          " · 首次记录 " + esc(fmtDay(job.first_seen_at)) + "</p>" +
+      "</div>";
+  }
+
+  function teacherDrawer(teacher) {
+    var source = safeHref(teacher.source_url);
+    var name = teacher.name || "未署名";
+    var photo = teacher.photo_proxy || "";
+    var subjects = (teacher.subjects || []).map(function (subject) {
+      return '<span class="stamp stamp--ink">' + esc(subject) + "</span>";
+    }).join("");
+    var hero = '<div class="teacher-hero">' +
+      (photo ? '<div class="teacher-hero-photo"><img src="' + esc(photo) + '" alt="' + esc(name) + '的照片" loading="lazy" decoding="async" onerror="this.style.display=\'none\'"></div>' : "") +
+      '<div class="teacher-hero-copy"><p class="name">' + esc(name) + '</p><p class="caption">档案照片 · PHOTO RECORD</p>' +
+        '<div class="drawer-stamps" style="margin-top:0">' + subjects + "</div></div></div>";
+    var sub = "编号 <span class=\"mono\">" + esc(teacher.ext_id) + "</span>" +
+      (teacher.page ? " · 第 " + esc(teacher.page) + " 页" : "") +
+      (teacher.is_pinned ? " · 置顶档案" : "");
+    return drawerHead("Archive 档案 · 教师", name, sub) +
+      '<div class="drawer-body">' +
+        hero +
+        '<div class="drawer-links" style="margin-top:16px">' +
+          (source ? '<a class="text-btn" href="' + esc(source) + '" target="_blank" rel="noopener noreferrer">站点原页 ↗</a>' : "") +
+          '<button class="text-btn" type="button" data-copy-teacher>复制摘要</button>' +
+        "</div>" +
+        '<dl class="facts" style="margin-top:2px">' +
+          fact("性别", teacher.gender) +
+          fact("学历", teacher.education) +
+          fact("学校", teacher.school) +
+          fact("专业", teacher.major) +
+          fact("意向城市", (teacher.cities || []).join("、")) +
+          fact("授课方式", (teacher.modes || []).join("、")) +
+        "</dl>" +
+        '<section class="drawer-section"><h3><span class="idx">01</span>教学经验</h3><p class="prose">' +
+          esc(teacher.experience || "站点未填写") + "</p></section>" +
+        '<section class="drawer-section"><h3><span class="idx">02</span>自我介绍</h3><p class="prose">' +
+          esc(teacher.self_intro || "站点未填写") + "</p></section>" +
+        '<section class="drawer-section"><h3><span class="idx">03</span>证书资质</h3><p class="prose">' +
+          esc(teacher.certificates || "站点未填写") + "</p></section>" +
+        '<section class="drawer-section"><h3><span class="idx">04</span>匹配评分</h3>' +
+          matchSection(teacher.match, "parent", teacher.ext_id) + "</section>" +
+        '<p class="drawer-foot mono">编号 ' + esc(teacher.ext_id) +
+          (teacher.site_id ? " · 站内 ID " + esc(teacher.site_id) : "") +
+          " · 首次记录 " + esc(fmtDay(teacher.first_seen_at)) + "</p>" +
+      "</div>";
+  }
+
+  function openDrawer(kind, item) {
+    state.lastFocus = document.activeElement;
+    state.drawer = { kind: kind, item: item };
+    els.drawer.innerHTML = kind === "job" ? jobDrawer(item) : teacherDrawer(item);
+    els.drawer.setAttribute("aria-label", kind === "job" ? "需求档案" : "教师档案");
+    els.drawer.hidden = false;
+    els.drawer.setAttribute("aria-hidden", "false");
+    window.clearTimeout(closeTimer);
+    window.requestAnimationFrame(function () {
+      els.drawer.classList.add("open");
+      syncScrim();
+    });
+    var closeButton = $("[data-close-drawer]", els.drawer);
+    if (closeButton) closeButton.focus({ preventScroll: true });
+  }
+
+  function closeDrawer() {
+    if (els.drawer.hidden) return;
+    els.drawer.classList.remove("open");
+    els.drawer.setAttribute("aria-hidden", "true");
+    state.drawer = null;
+    seq.drawer += 1;
+    syncScrim();
+    window.clearTimeout(closeTimer);
+    closeTimer = window.setTimeout(function () {
+      if (!els.drawer.classList.contains("open")) {
+        els.drawer.hidden = true;
+        els.drawer.innerHTML = "";
+      }
+    }, 280);
+    if (state.lastFocus && document.contains(state.lastFocus)) {
+      try { state.lastFocus.focus({ preventScroll: true }); } catch (error) { /* 忽略焦点恢复失败 */ }
+    }
+    state.lastFocus = null;
+  }
+
+  function openRail() {
+    els.rail.classList.add("open");
+    syncScrim();
+    var closeButton = $("[data-close-rail]", els.rail);
+    if (closeButton) closeButton.focus({ preventScroll: true });
+  }
+
+  function closeRail() {
+    els.rail.classList.remove("open");
+    syncScrim();
+  }
+
+  function syncScrim() {
+    var drawerOpen = !els.drawer.hidden && els.drawer.classList.contains("open");
+    var railOpen = els.rail.classList.contains("open");
+    var open = drawerOpen || railOpen;
+    els.scrim.hidden = !open;
+    els.scrim.classList.toggle("show", open);
+    document.body.classList.toggle("is-locked", open);
+  }
+
+  function findJob(id) {
+    var job = state.jobs.filter(function (item) { return item.ext_id === id; })[0];
+    if (job) return job;
+    return (state.matches.teacher || []).map(function (match) { return match.item; })
+      .filter(function (item) { return item && item.ext_id === id; })[0] || null;
+  }
+
+  function findTeacher(id) {
+    var teacher = state.teachers.filter(function (item) { return item.ext_id === id; })[0];
+    if (teacher) return teacher;
+    return (state.matches.parent || []).map(function (match) { return match.item; })
+      .filter(function (item) { return item && item.ext_id === id; })[0] || null;
+  }
+
+  async function openJob(id) {
+    var token = ++seq.drawer;
+    var job = findJob(id);
+    if (!job) {
+      try {
+        job = await api("/api/jobs/" + encodeURIComponent(id));
+      } catch (error) {
+        if (token === seq.drawer) showToast("需求详情加载失败：" + error.message, "error");
+        return;
+      }
+    }
+    if (token !== seq.drawer) return;
+    openDrawer("job", job);
+  }
+
+  async function openTeacher(id) {
+    var token = ++seq.drawer;
+    var teacher = findTeacher(id);
+    if (!teacher) {
+      try {
+        teacher = await api("/api/teachers/" + encodeURIComponent(id));
+      } catch (error) {
+        if (token === seq.drawer) showToast("教师详情加载失败：" + error.message, "error");
+        return;
+      }
+    }
+    if (token !== seq.drawer) return;
+    openDrawer("teacher", teacher);
+  }
+
+  // ---------- 决策与复制 ----------
+  function updateDecision(itemId, role, decision) {
+    (state.matches[role] || []).forEach(function (match) {
+      if (match.item_id !== itemId) return;
+      match.decision = decision;
+      if (match.match) match.match.decision = decision;
+      if (match.item && match.item.match) match.item.match.decision = decision;
+    });
+    if (role === "teacher") {
+      state.jobs.forEach(function (job) {
+        if (job.ext_id === itemId && job.match) job.match.decision = decision;
+      });
+    } else {
+      state.teachers.forEach(function (teacher) {
+        if (teacher.ext_id === itemId && teacher.match) teacher.match.decision = decision;
+      });
+    }
+    if (state.drawer && state.drawer.item) {
+      var item = state.drawer.item;
+      var sameKind = (role === "teacher" && state.drawer.kind === "job") ||
+        (role === "parent" && state.drawer.kind === "teacher");
+      if (sameKind && item.ext_id === itemId) {
+        if (!item.match) {
+          item.match = { score: 0, hard_pass: true, reason: "", decision: decision, breakdown: {}, llm_pass: null, llm_reason: "" };
+        }
+        item.match.decision = decision;
+      }
+    }
+  }
+
+  async function decide(itemId, role, decision) {
+    if (state.decisionBusy) return;
+    state.decisionBusy = true;
+    var buttons = $$("[data-decision]", els.drawer);
+    buttons.forEach(function (button) { button.disabled = true; });
+    try {
+      await api("/api/decision", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify({ id: itemId, role: role, decision: decision })
+      });
+      updateDecision(itemId, role, decision);
+      buttons.forEach(function (button) {
+        button.disabled = false;
+        var active = button.getAttribute("data-decision") === decision;
+        button.classList.toggle("is-active", active);
+        button.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+      if (state.tab === "jobs") renderJobs();
+      else if (state.tab === "teachers") renderTeachers();
+      else refreshMatchList();
+      showToast(decision === "pending" ? "已重置标记" : "已标记为「" + decisionLabel(decision) + "」");
+    } catch (error) {
+      buttons.forEach(function (button) { button.disabled = false; });
+      showToast("标记失败：" + error.message, "error");
+    } finally {
+      state.decisionBusy = false;
+    }
+  }
+
+  function fallbackCopy(text) {
+    try {
+      var area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.left = "-9999px";
+      document.body.appendChild(area);
+      area.select();
+      var ok = document.execCommand("copy");
+      area.remove();
+      showToast(ok ? "已复制到剪贴板" : "复制失败，请手动选择文本", ok ? "" : "error");
+    } catch (error) {
+      showToast("复制失败，请手动选择文本", "error");
+    }
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        showToast("已复制到剪贴板");
+      }).catch(function () {
+        fallbackCopy(text);
+      });
+    } else {
+      fallbackCopy(text);
+    }
+  }
+
+  function copyCurrent(kind) {
+    if (!state.drawer || !state.drawer.item) return;
+    var item = state.drawer.item;
+    var lines;
+    if (kind === "job") {
+      lines = [
+        "【需求】" + jobTitle(item),
+        "编号：" + item.ext_id,
+        "课酬：" + (item.price_text || "面议") + (item.hourly_text ? "（" + item.hourly_text + "）" : ""),
+        "城市：" + (item.city || "未标注"),
+        "地址：" + (item.address || "未标注"),
+        "授课方式：" + (item.teaching_mode || "未标注"),
+        "授课时间：" + (item.teaching_time || "未标注"),
+        "发布：" + fmtDate(item.publish_date),
+        item.requirements ? "教师要求：" + item.requirements : "",
+        item.student_situation ? "学生情况：" + item.student_situation : "",
+        item.source_url ? "来源：" + item.source_url : ""
+      ];
+    } else {
+      lines = [
+        "【教师】" + (item.name || "未署名"),
+        "编号：" + item.ext_id,
+        "学历：" + [item.education, item.school, item.major].filter(Boolean).join(" · "),
+        "可教科目：" + (item.subjects || []).join("、"),
+        "意向城市：" + (item.cities || []).join("、"),
+        "授课方式：" + (item.modes || []).join("、"),
+        item.experience ? "教学经验：" + item.experience : "",
+        item.self_intro ? "自我介绍：" + item.self_intro : "",
+        item.certificates ? "证书资质：" + item.certificates : "",
+        item.source_url ? "来源：" + item.source_url : ""
+      ];
+    }
+    copyText(lines.filter(Boolean).join("\n"));
+  }
+
+  // ---------- 主题 ----------
+  function currentTheme() {
+    return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  }
+
+  function updateThemeButton() {
+    var dark = currentTheme() === "dark";
+    $$("[data-theme-label]").forEach(function (node) { node.textContent = dark ? "日" : "夜"; });
+    $$("[data-theme-toggle]").forEach(function (button) {
+      button.setAttribute("aria-label", dark ? "切换到浅色主题" : "切换到深色主题");
+      button.title = dark ? "切换到浅色主题" : "切换到深色主题";
+      button.setAttribute("aria-pressed", dark ? "true" : "false");
+    });
+  }
+
+  function applyTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem("zjjjzx-theme", theme);
+    } catch (error) {
+      /* localStorage 不可用时仅当前页面生效。 */
+    }
+    updateThemeButton();
+  }
+
+  function toggleTheme() {
+    applyTheme(currentTheme() === "dark" ? "light" : "dark");
+  }
+
+  // ---------- 筛选与视图切换 ----------
+  function onFilterChange() {
+    state.loaded.jobs = false;
+    state.loaded.teachers = false;
+    if (state.tab === "jobs") loadJobs();
+    else if (state.tab === "teachers") loadTeachers();
+    else refreshMatchList();
+  }
+
+  function setModeFilter(value) {
+    state.filters.mode = value;
+    syncStampGroup(els.modeStamps, "data-mode-filter", value);
+    onFilterChange();
+  }
+
+  function setTagFilter(value) {
+    state.filters.tag = value;
+    syncStampGroup(els.tagStamps, "data-tag-filter", value);
+    onFilterChange();
+  }
+
+  function resetFilters() {
+    state.filters = { city: "", subject: "", mode: "", tag: "", min_hourly: "", search: "" };
+    state.minScore = 0;
+    els.fCity.value = "";
+    els.fSubject.value = "";
+    els.fHourly.value = "";
+    els.fSearch.value = "";
+    syncStampGroup(els.modeStamps, "data-mode-filter", "");
+    syncStampGroup(els.tagStamps, "data-tag-filter", "");
+    var slider = document.getElementById("match-score");
+    if (slider) slider.value = "0";
+    var output = document.getElementById("match-score-out");
+    if (output) output.textContent = "≥ 0";
+    onFilterChange();
+    showToast("已清除全部筛选条件");
+  }
+
+  function setTab(tab) {
+    if (tab !== "jobs" && tab !== "teachers" && tab !== "matches") return;
+    state.tab = tab;
+    $$(".tab").forEach(function (button) {
+      var active = button.dataset.tab === tab;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    syncFilterVisibility();
+    closeRail();
+    try {
+      history.replaceState(null, "", tab === "jobs" ? location.pathname + location.search : "#" + tab);
+    } catch (error) {
+      /* 历史记录不可写时忽略。 */
+    }
+    if (tab === "jobs") {
+      if (state.loaded.jobs) renderJobs();
+      else loadJobs();
+    } else if (tab === "teachers") {
+      if (state.loaded.teachers) renderTeachers();
+      else loadTeachers();
+    } else if (state.loaded.matches) {
+      renderMatches();
+    } else {
+      loadMatches(false);
+    }
+  }
+
+  function reloadCurrent() {
+    if (state.tab === "jobs") loadJobs();
+    else if (state.tab === "teachers") loadTeachers();
+    else loadMatches(true);
+  }
+
+  function refreshAll() {
+    loadHealth();
+    loadStats();
+    state.loaded.jobs = false;
+    state.loaded.teachers = false;
+    state.loaded.matches = false;
+    reloadCurrent();
+    showToast("正在刷新数据");
+  }
+
+  // ---------- 事件绑定 ----------
+  function bindFilters() {
+    els.fCity.addEventListener("change", function () {
+      state.filters.city = els.fCity.value;
+      onFilterChange();
+    });
+    els.fSubject.addEventListener("change", function () {
+      state.filters.subject = els.fSubject.value;
+      onFilterChange();
+    });
+    els.fHourly.addEventListener("input", debounce(function () {
+      state.filters.min_hourly = els.fHourly.value.trim();
+      onFilterChange();
+    }, 350));
+    els.fSearch.addEventListener("input", debounce(function () {
+      state.filters.search = els.fSearch.value.trim();
+      onFilterChange();
+    }, 260));
+  }
+
+  function bindEvents() {
+    document.addEventListener("click", function (event) {
+      var target = event.target;
+      if (!(target instanceof Element)) return;
+
+      if (target.closest("[data-theme-toggle]")) {
+        toggleTheme();
+        return;
+      }
+      if (target.closest("[data-close-drawer]")) {
+        closeDrawer();
+        return;
+      }
+      if (target.closest("[data-close-rail]")) {
+        closeRail();
+        return;
+      }
+      if (target.closest("#open-filters")) {
+        openRail();
+        return;
+      }
+      if (target.closest("#scrim")) {
+        closeDrawer();
+        closeRail();
+        return;
+      }
+      var tabButton = target.closest("[data-tab]");
+      if (tabButton) {
+        setTab(tabButton.dataset.tab);
+        return;
+      }
+      if (target.closest("#refresh") || target.closest("[data-refresh]")) {
+        refreshAll();
+        return;
+      }
+      if (target.closest("#reset-filters") || target.closest("[data-clear-filters]")) {
+        resetFilters();
+        return;
+      }
+      if (target.closest("[data-retry]")) {
+        refreshAll();
+        return;
+      }
+      if (target.closest("[data-load-more]")) {
+        state.teacherShown += 30;
+        renderTeachers();
+        return;
+      }
+      var modeButton = target.closest("[data-mode-filter]");
+      if (modeButton) {
+        setModeFilter(modeButton.getAttribute("data-mode-filter") || "");
+        return;
+      }
+      var tagButton = target.closest("[data-tag-filter]");
+      if (tagButton) {
+        setTagFilter(tagButton.getAttribute("data-tag-filter") || "");
+        return;
+      }
+      var roleButton = target.closest("[data-match-role]");
+      if (roleButton) {
+        state.matchRole = roleButton.getAttribute("data-match-role");
+        syncFilterVisibility();
+        renderMatches();
+        return;
+      }
+      var openJobButton = target.closest("[data-open-job]");
+      if (openJobButton) {
+        openJob(openJobButton.getAttribute("data-open-job"));
+        return;
+      }
+      var openTeacherButton = target.closest("[data-open-teacher]");
+      if (openTeacherButton) {
+        openTeacher(openTeacherButton.getAttribute("data-open-teacher"));
+        return;
+      }
+      var decisionButton = target.closest("[data-decision]");
+      if (decisionButton) {
+        decide(
+          decisionButton.getAttribute("data-decision-id"),
+          decisionButton.getAttribute("data-decision-role"),
+          decisionButton.getAttribute("data-decision")
+        );
+        return;
+      }
+      if (target.closest("[data-copy-job]")) {
+        copyCurrent("job");
+        return;
+      }
+      if (target.closest("[data-copy-teacher]")) {
+        copyCurrent("teacher");
+        return;
+      }
+      var card = target.closest("[data-job-card],[data-teacher-card]");
+      if (card) {
+        if (target.closest("a")) return;
+        if (card.dataset.jobCard) openJob(card.dataset.jobCard);
+        else if (card.dataset.teacherCard) openTeacher(card.dataset.teacherCard);
+      }
+    });
+
+    els.view.addEventListener("input", function (event) {
+      if (!event.target || event.target.id !== "match-score") return;
+      state.minScore = Number(event.target.value) || 0;
+      var output = document.getElementById("match-score-out");
+      if (output) output.textContent = "≥ " + state.minScore;
+      refreshMatchList();
+    });
+
+    els.view.addEventListener("keydown", function (event) {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      var card = event.target.closest("[data-job-card],[data-teacher-card]");
+      if (!card) return;
+      event.preventDefault();
+      if (card.dataset.jobCard) openJob(card.dataset.jobCard);
+      else if (card.dataset.teacherCard) openTeacher(card.dataset.teacherCard);
+    });
+
+    els.drawer.addEventListener("keydown", function (event) {
+      if (event.key !== "Tab") return;
+      var focusables = $$('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])', els.drawer)
+        .filter(function (node) { return node.offsetParent !== null; });
+      if (!focusables.length) return;
+      var first = focusables[0];
+      var last = focusables[focusables.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
+        if (!els.drawer.hidden) {
+          closeDrawer();
+          return;
+        }
+        if (els.rail.classList.contains("open")) closeRail();
+        return;
+      }
+      if (event.key !== "/") return;
+      var tag = event.target && event.target.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (event.target && event.target.isContentEditable)) return;
+      event.preventDefault();
+      if (window.innerWidth <= 900) {
+        openRail();
+        window.setTimeout(function () { els.fSearch.focus(); els.fSearch.select(); }, 60);
+      } else {
+        els.fSearch.focus();
+        els.fSearch.select();
+      }
+    });
+
+    window.addEventListener("resize", function () {
+      if (window.innerWidth > 900) closeRail();
+    });
+  }
+
+  function init() {
+    updateThemeButton();
+    syncFilterVisibility();
+    bindFilters();
+    bindEvents();
+    loadHealth();
+    loadStats();
+    var hash = (location.hash || "").replace("#", "");
+    if (hash === "teachers" || hash === "matches") setTab(hash);
+    else setTab("jobs");
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
