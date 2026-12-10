@@ -29,16 +29,21 @@ def cache_image(store: Store, url: str, directory: str | Path, fetcher: Fetcher 
     suffix = Path(urllib.parse.urlparse(url).path).suffix or ".img"
     digest = hashlib.sha1(url.encode("utf-8")).hexdigest()[:20]
     path = target_dir / f"{digest}{suffix}"
-    if not path.is_file():
+    if path.is_file():
+        content_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        size = path.stat().st_size
+    else:
         client = fetcher or Fetcher(delay=0.0)
         body, content_type = client.bytes(url)
         path.write_bytes(body)
         content_type = content_type or mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-        store.image_cache_put(url, str(path), content_type, len(body))
+        size = len(body)
+    # 无论文件是否已存在都回写缓存表，避免迁移目录后记录仍指向旧绝对路径
+    store.image_cache_put(url, str(path), content_type, size)
     cached = store.image_cache_get(url)
     if cached:
         return cached
-    return {"url": url, "path": str(path), "content_type": "", "size": path.stat().st_size}
+    return {"url": url, "path": str(path), "content_type": content_type, "size": size}
 
 
 def render_terminal(path: str | Path, width: int = 48, color: bool = True) -> str:
